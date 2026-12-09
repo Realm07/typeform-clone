@@ -62,7 +62,7 @@ export const QUESTION_TYPES: QuestionTypeInfo[] = [
   {
     type: "file_upload",
     label: "File upload",
-    hint: "Images, PDFs, and documents up to 5 MB",
+    hint: "Images, PDFs, and documents up to 4 MB",
     icon: "upload",
   },
 ];

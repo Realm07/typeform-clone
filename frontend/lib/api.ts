@@ -14,10 +14,40 @@ import type {
   UploadedFile,
 } from "./types";
 
-const configuredUrl =
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+const publicUrlSetting = process.env.NEXT_PUBLIC_API_URL;
 
-export const API_URL = configuredUrl.replace(/\/+$/, "");
+// In the browser an empty base means "same origin". Vercel uses that: the
+// public /api and /uploads rewrites send those paths to the backend service.
+// Local development falls back to the separate FastAPI port.
+const publicBaseUrl =
+  publicUrlSetting !== undefined
+    ? publicUrlSetting.replace(/\/+$/, "")
+    : process.env.NODE_ENV === "development"
+      ? "http://127.0.0.1:8000"
+      : "";
+
+export const API_URL = publicBaseUrl;
+
+function serverBaseUrl(): string {
+  // Vercel injects this through the frontend service's backend binding.
+  // Bindings resolve in server-side functions only, not during builds or in
+  // middleware.
+  const boundUrl = process.env.BACKEND_URL;
+  if (boundUrl) {
+    return boundUrl.replace(/\/+$/, "");
+  }
+  if (
+    publicBaseUrl.startsWith("http://") ||
+    publicBaseUrl.startsWith("https://")
+  ) {
+    return publicBaseUrl;
+  }
+  return "http://127.0.0.1:8000";
+}
+
+function apiBaseUrl(): string {
+  return typeof window === "undefined" ? serverBaseUrl() : publicBaseUrl;
+}
 
 export class ApiError extends Error {
   status: number;
@@ -60,7 +90,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   let response: Response;
 
   try {
-    response = await fetch(`${API_URL}${path}`, {
+    response = await fetch(`${apiBaseUrl()}${path}`, {
       cache: "no-store",
       ...options,
     });
@@ -223,7 +253,7 @@ export const api = {
 };
 
 export function exportResponsesUrl(formId: number): string {
-  return `${API_URL}/api/forms/${formId}/responses/export`;
+  return `${publicBaseUrl}/api/forms/${formId}/responses/export`;
 }
 
 export function fileUrl(path: string | null): string {
@@ -233,7 +263,7 @@ export function fileUrl(path: string | null): string {
   if (path.startsWith("http://") || path.startsWith("https://")) {
     return path;
   }
-  return `${API_URL}${path.startsWith("/") ? path : `/${path}`}`;
+  return `${publicBaseUrl}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
 export function getErrorMessage(error: unknown): string {

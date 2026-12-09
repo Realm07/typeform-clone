@@ -193,8 +193,8 @@ export function QuestionField({
     if (!file) {
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setUploadError("Files must be 5 MB or smaller.");
+    if (file.size > 4 * 1024 * 1024) {
+      setUploadError("Files must be 4 MB or smaller.");
       return;
     }
 
@@ -263,7 +263,7 @@ export function QuestionField({
             {uploading ? "Uploading…" : "Choose a file"}
           </span>
           <span className="fill-upload-hint">
-            5 MB max · images, PDFs, and documents
+            4 MB max · images, PDFs, and documents
           </span>
         </label>
       )}

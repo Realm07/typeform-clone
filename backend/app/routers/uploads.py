@@ -11,9 +11,9 @@ from ..database import DATA_DIR
 router = APIRouter(prefix="/public", tags=["uploads"])
 
 UPLOAD_DIR = DATA_DIR / "uploads"
-UPLOAD_DIR.mkdir(exist_ok=True)
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-MAX_FILE_BYTES = 5 * 1024 * 1024  # 5 MB
+MAX_FILE_BYTES = 4 * 1024 * 1024  # 4 MB, under Vercel's request body limit
 ALLOWED_EXTENSIONS = {
     ".png",
     ".jpg",
@@ -49,7 +49,7 @@ async def upload_file(file: UploadFile = File(...)):
     if len(contents) > MAX_FILE_BYTES:
         raise HTTPException(
             status_code=http_status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail="Files must be 5 MB or smaller.",
+            detail="Files must be 4 MB or smaller.",
         )
     if len(contents) == 0:
         raise HTTPException(status_code=400, detail="The file is empty.")

@@ -6,17 +6,18 @@ Run from the backend folder:
 
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 
 from .database import Base, DATA_DIR, engine
 from .routers import creator, forms, public, questions, responses, uploads
 from .seed import seed_if_empty
 
 UPLOAD_DIR = DATA_DIR / "uploads"
-UPLOAD_DIR.mkdir(exist_ok=True)
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
 @asynccontextmanager
@@ -54,7 +55,19 @@ app.include_router(public.router, prefix="/api")
 app.include_router(responses.router, prefix="/api")
 app.include_router(uploads.router, prefix="/api")
 
-app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
+
+@app.get("/uploads/{filename}", include_in_schema=False)
+def uploaded_file(filename: str):
+    """Serve an uploaded file from the data folder.
+
+    This is a normal FastAPI route rather than a StaticFiles mount because
+    Vercel only promotes build-time static folders to its CDN. Runtime uploads
+    must reach the function so they can be read from the writable temp folder.
+    """
+    file_path = UPLOAD_DIR / filename
+    if Path(filename).name != filename or not file_path.is_file():
+        raise HTTPException(status_code=404, detail="File not found.")
+    return FileResponse(file_path)
 
 
 @app.get("/api/health", tags=["health"])

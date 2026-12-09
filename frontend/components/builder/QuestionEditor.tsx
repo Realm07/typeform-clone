@@ -24,7 +24,7 @@ const TYPE_NOTES: Partial<Record<QuestionType, string>> = {
   email: "Answers are checked for a valid email format on both sides.",
   number: "Respondents can type numbers, including decimals and negatives.",
   yes_no: "A quick binary choice. Logic jumps work with Yes and No.",
-  file_upload: "Respondents can upload one file up to 5 MB.",
+  file_upload: "Respondents can upload one file up to 4 MB.",
 };
 
 export function QuestionEditor({

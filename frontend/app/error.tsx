@@ -22,7 +22,7 @@ export default function ErrorPage({
             "The server did not answer. Please try again in a moment."}
         </p>
         <p className="page-message-hint">
-          API: <code>{API_URL}</code>
+          API: <code>{API_URL || "same origin (/api)"}</code>
         </p>
         <div className="page-message-actions">
           <button type="button" className="btn btn-primary" onClick={reset}>
