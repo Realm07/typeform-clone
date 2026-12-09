@@ -3,7 +3,8 @@
 A running record of what was built, why, and how it was verified. This is not a
 copy of the README; it is the project log.
 
-**Status: feature-complete locally. Remaining deliverable: deploy and replace the
+**Status: feature-complete locally and configured for Vercel Services. Remaining
+deliverable: create the Vercel project from the dashboard and replace the
 hosted-demo placeholder in the README.**
 
 ## At a glance
@@ -26,7 +27,8 @@ hosted-demo placeholder in the README.**
 | Mobile layout verification | Done at 390/820/1440 px |
 | README / architecture / API docs | Done |
 | Public GitHub repository | Published |
-| Hosted demo | Not deployed (needs cloud account) |
+| Vercel Services config + binding | Done |
+| Hosted demo | Project import pending |
 
 ## Milestones
 
@@ -54,7 +56,7 @@ hosted-demo placeholder in the README.**
   - `questions` — add, edit, reorder, delete, replace jumps.
   - `public` — published form, start, autosave, complete.
   - `responses` — summary, list, detail, CSV export.
-  - `uploads` — 5 MB, extension whitelist, sanitized names.
+  - `uploads` — 4 MB, extension whitelist, sanitized names.
 - Validation split into reusable functions for all nine question types.
 - Completion validates the **reachable path**, so a required question skipped by
   a logic jump does not block the response.
@@ -134,6 +136,26 @@ hosted-demo placeholder in the README.**
 - Verified dark mode, mobile dashboard/builder/filler/results/responses, response
   detail, and the full respondent walkthrough through a logic jump.
 
+### 8. Vercel Services deployment configuration — done
+
+- Added root `vercel.json` with two services: `backend` (FastAPI) and
+  `frontend` (Next.js).
+- Public paths: `/api/*` and `/uploads/*` go to the backend; every other path
+  goes to the frontend. The backend has no public route of its own.
+- Added a frontend service binding to `backend` with
+  `env: "BACKEND_URL"`. Server-side Next.js fetches read the injected URL; the
+  browser uses same-origin relative paths.
+- Changed the API client to separate the public base URL (browser, CSV, file
+  links) from the bound server base URL.
+- Added an explicit Vercel entrypoint, `app.main:app`, so the service loads the
+  existing FastAPI package without a shim file.
+- Replaced the `StaticFiles` upload mount with a normal FastAPI file route so
+  runtime uploads reach the function instead of Vercel's build-time CDN.
+- Made the data folder writable on Vercel (`/tmp/formstudio`), while local
+  development keeps `backend/data`.
+- Verified a production build with no `NEXT_PUBLIC_API_URL`: server-rendered
+  pages loaded through `BACKEND_URL` and the client bundle used relative URLs.
+
 ## Decisions log
 
 | Decision | Why |
@@ -151,6 +173,9 @@ hosted-demo placeholder in the README.**
 | Local file storage | Avoids cloud credentials and keeps demo self-contained |
 | `force-dynamic` data pages | Data changes with every save; caching would show stale forms |
 | `React.cache()` rather than HTTP cache | Deduplicates within one request without stale cross-request data |
+| Vercel service binding for server calls | Keeps the backend internal and avoids hardcoded hostnames |
+| Same-origin `/api` for browser calls | No CORS or public backend URL; matches the Vercel rewrites |
+| `/tmp` data folder on Vercel | The deployment filesystem is read-only; this keeps the demo bootable |
 
 ## Verification log
 
@@ -254,14 +279,16 @@ b7626a3 Add Escape keyboard shortcut to respondent flow
 
 ## Known limitations
 
-- **No hosted demo yet.** The build environment had no Vercel/Render/EC2
-  credentials. Deployment steps are in the README; add the URL at the top of the
-  README once live.
-- **SQLite storage.** Fine for a demo on one instance; a persistent disk is
-  required on hosts with ephemeral filesystems.
+- **Hosted demo not created yet.** The repository is configured for Vercel
+  Services, but the project must be imported from the Vercel dashboard. Add the
+  URL at the top of the README once live.
+- **Vercel SQLite is temporary.** Functions write to `/tmp/formstudio`, so data
+  can reset on a cold start or redeploy and is not shared across instances. Use
+  a persistent disk or a managed database for durable data.
 - **No auth or team accounts.** Anyone with the app URL reaches the creator
   dashboard (single creator). Public forms still need no login.
-- **Uploads are unscanned local files.** Extension + size checks only.
+- **Uploads are unscanned local files.** Extension + size checks only; they are
+  also temporary on Vercel.
 - **Jumps use one rule per answer value.** No compound conditions, AND/OR groups,
   or question piping.
 - **Partial responses save on advance**, not on every keystroke, to avoid write
@@ -271,10 +298,10 @@ b7626a3 Add Escape keyboard shortcut to respondent flow
 
 ## If I continued
 
-1. Deploy the backend (persistent disk) and frontend, add the demo URL, verify
-   CORS and uploads in production.
-2. Add screenshots of dark mode and the logic panel to the README.
-3. Add authentication and true multi-creator ownership.
-4. Add Postgres/object storage for multi-instance deployment.
+1. Create the Vercel project, confirm the service names/rewrites/binding, add
+   the demo URL, and verify uploads and the public flow on the deployment.
+2. Add a managed database and object storage so the Vercel demo persists data.
+3. Add screenshots of dark mode and the logic panel to the README.
+4. Add authentication and true multi-creator ownership.
 5. Add compound logic rules and hidden fields.
 6. Add browser-level end-to-end tests for the builder and filler.

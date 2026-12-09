@@ -16,7 +16,7 @@ Base URL: `http://127.0.0.1:8000`
 | `400` | Invalid business request (empty title, unsupported file, no questions to publish) | `{"detail": "..."}` |
 | `404` | Form/question/response not found, or public form not published | `{"detail": "..."}` |
 | `409` | Response already submitted, or form no longer accepting responses | `{"detail": "..."}` |
-| `413` | Upload larger than 5 MB | `{"detail": "Files must be 5 MB or smaller."}` |
+| `413` | Upload larger than 4 MB | `{"detail": "Files must be 4 MB or smaller."}` |
 | `422` | Pydantic shape error or answer validation error | `{"detail": {"message": "...", "question_id": 4}}` |
 
 The frontend's `getErrorMessage()` understands both string details and
@@ -414,10 +414,12 @@ accented characters correctly.
 
 Multipart form upload with a single field named `file`.
 
-- Max size: 5 MB (`413`)
+- Max size: 4 MB (`413`), chosen to stay under Vercel's request body limit
 - Extensions: `.png .jpg .jpeg .gif .webp .pdf .doc .docx .xls .xlsx .csv .txt .zip`
-- Stored with a random prefix and a sanitized name under `backend/data/uploads`
-- Served statically from `/uploads/{stored_name}`
+- Stored with a random prefix and a sanitized name under the writable data
+  folder (`backend/data/uploads` locally, `/tmp/formstudio/uploads` on Vercel)
+- Served by FastAPI from `/uploads/{stored_name}` (a normal route, not a
+  build-time static mount)
 
 ```json
 {

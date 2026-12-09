@@ -35,8 +35,8 @@ flowchart LR
         Stats[Summary builder]
     end
 
-    DB[(SQLite<br/>backend/data/app.db)]
-    Disk[(Uploaded files<br/>backend/data/uploads)]
+    DB[(SQLite<br/>data/app.db or /tmp on Vercel)]
+    Disk[(Uploaded files<br/>data/uploads or /tmp on Vercel)]
 
     Creator --> Server
     Creator --> Client
@@ -452,7 +452,7 @@ shows a saving/saved/error indicator.
 
 | Module | Responsibility |
 | --- | --- |
-| `main.py` | App setup, lifespan (create tables + seed), CORS, static uploads, health |
+| `main.py` | App setup, lifespan (create tables + seed), CORS, upload serving, health |
 | `database.py` | Engine, session factory, SQLite FK pragma, dependency |
 | `models.py` | Six SQLAlchemy tables and relationships |
 | `schemas.py` | Pydantic request validation, enums, field limits |
@@ -466,7 +466,7 @@ shows a saving/saved/error indicator.
 | `routers/questions.py` | Add, edit, reorder, delete, jump persistence |
 | `routers/public.py` | Published form, start/save/complete response |
 | `routers/responses.py` | Summary, response list/detail, CSV |
-| `routers/uploads.py` | 5 MB whitelisted file uploads |
+| `routers/uploads.py` | 4 MB whitelisted file uploads |
 
 Design rules:
 
@@ -519,17 +519,27 @@ Full endpoint examples: [api.md](api.md).
 
 ```mermaid
 flowchart LR
-    U[Users] -->|HTTPS| V[Vercel<br/>Next.js frontend]
-    V -->|server + browser API calls| R[Render / Railway / EC2<br/>FastAPI + Uvicorn]
-    R --> S[(Persistent disk<br/>SQLite app.db + uploads)]
+    U[Users] -->|HTTPS| V[Vercel project<br/>public /, /api, /uploads]
+    V -->|rewrite /api and /uploads| B[backend service<br/>FastAPI]
+    V -->|rewrite other paths| F[frontend service<br/>Next.js]
+    F -->|BACKEND_URL binding<br/>server-side fetch| B
+    B --> S[(SQLite + uploads<br/>/tmp on Vercel)]
 ```
 
-- Set `NEXT_PUBLIC_API_URL` on the frontend to the public backend origin.
-- Set `CORS_ORIGINS` on the backend to the frontend origin.
-- Mount a persistent volume at `backend/data`; otherwise SQLite and uploads are
-  lost on redeploy.
-- For multiple backend instances, replace SQLite with Postgres (SQLAlchemy makes
-  the switch small) and uploads with object storage.
+- `vercel.json` declares two services and three ordered rewrites. The backend is
+  internal; only `/api/*` and `/uploads/*` reach it publicly.
+- The frontend declares the binding
+  `{ type: "service", service: "backend", format: "url", env: "BACKEND_URL" }`.
+  Next.js server functions read `BACKEND_URL`; browser code uses same-origin
+  paths.
+- Locally the frontend uses `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000` and the
+  backend uses `backend/data`.
+- Vercel allows writes only in `/tmp`, so `database.py` switches the data folder
+  when `VERCEL` is set. That makes the demo run, but the data is not durable or
+  shared between function instances.
+- For durable data, deploy the backend on a host with a persistent disk, set
+  `NEXT_PUBLIC_API_URL` to its public origin, and set `CORS_ORIGINS`; or replace
+  SQLite with Postgres and uploads with object storage.
 
 ## 12. Tradeoffs and possible extensions
 

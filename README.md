@@ -7,10 +7,10 @@ individual responses, partial-response tracking, and CSV export.
 
 > **Repository:** [github.com/Realm07/typeform-clone](https://github.com/Realm07/typeform-clone)
 >
-> **Hosted demo:** add your deployed URL here after following
-> [Deployment](#deployment). No cloud credentials were available while building
-> this repository, so it ships as a locally runnable, deployment-ready project
-> instead of a live link.
+> **Hosted demo:** import the repository into Vercel as a **Services** project
+> using the included `vercel.json`, then add the deployment URL here. The
+> repository is deployment-ready; the Vercel project still needs to be created
+> from the dashboard.
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
@@ -66,7 +66,7 @@ individual responses, partial-response tracking, and CSV export.
 - Per-form themes (accent color, background gradient, font)
 - CSV export
 - Partial-response tracking and completion rate
-- File-upload questions (5 MB limit, image/PDF/Office/plain-text whitelist)
+- File-upload questions (4 MB limit, image/PDF/Office/plain-text whitelist)
 - Dark mode for the creator app
 
 Placeholders are included for templates, integrations/webhooks, team
@@ -79,9 +79,10 @@ collaboration, and payments, as allowed by the brief.
 | Frontend | Next.js 16 (App Router), React 19, TypeScript 5.9 |
 | Styling | Plain CSS split by area (no UI framework), inline SVG icons |
 | Backend | Python 3.11+, FastAPI 0.115, SQLAlchemy 2.0 |
-| Database | SQLite (file at `backend/data/app.db`) |
+| Database | SQLite (local file or `/tmp` on Vercel) |
 | Tests | pytest + FastAPI TestClient |
 | HTTP | Browser and Next.js server both call the FastAPI API |
+| Deployment | Vercel Services with a frontend → backend service binding |
 
 No extra state-management or chart libraries: the app uses React state, plain
 fetch calls, CSS, and small reusable components to stay fast and readable.
@@ -90,30 +91,31 @@ fetch calls, CSS, and small reusable components to stay fast and readable.
 
 ```text
 .
+├── vercel.json                 # Two Vercel services, rewrites, and binding
 ├── backend/
 │   ├── app/
-│   │   ├── main.py            # FastAPI app, CORS, static uploads
-│   │   ├── database.py        # SQLite engine and session helpers
-│   │   ├── models.py          # SQLAlchemy tables
-│   │   ├── schemas.py         # Pydantic request models
-│   │   ├── serializers.py     # API output shaping
-│   │   ├── validation.py      # question validation + logic path
-│   │   ├── stats.py           # results summary
-│   │   ├── seed.py            # demo creator, forms, responses
-│   │   └── routers/           # creator, forms, questions, public, responses, uploads
-│   ├── tests/                 # API tests (isolated test database)
+│   │   ├── main.py             # FastAPI app, CORS, upload serving, health
+│   │   ├── database.py         # SQLite engine and session helpers
+│   │   ├── models.py           # SQLAlchemy tables
+│   │   ├── schemas.py          # Pydantic request models
+│   │   ├── serializers.py      # API output shaping
+│   │   ├── validation.py       # question validation + logic path
+│   │   ├── stats.py            # results summary
+│   │   ├── seed.py             # demo creator, forms, responses
+│   │   └── routers/            # creator, forms, questions, public, responses, uploads
+│   ├── tests/                  # API tests (isolated test database)
 │   └── requirements.txt
 ├── frontend/
-│   ├── app/                   # routes: dashboard, builder, /f/[slug], results
-│   ├── components/            # dashboard, builder, filler, results, shared
-│   ├── lib/                   # API client, types, theme, validation helpers
-│   └── app/styles/            # CSS split by area
+│   ├── app/                    # routes: dashboard, builder, /f/[slug], results
+│   ├── components/             # dashboard, builder, filler, results, shared
+│   ├── lib/                    # API client, types, theme, validation helpers
+│   └── app/styles/             # CSS split by area
 ├── docs/
-│   ├── architecture.md        # diagrams and design decisions
-│   ├── api.md                 # endpoint reference
+│   ├── architecture.md         # diagrams and design decisions
+│   ├── api.md                  # endpoint reference
 │   └── screenshots/
-├── progress.md                # build log, verification, decisions
-└── task.md.txt                # original brief
+├── progress.md                 # build log, verification, decisions
+└── task.md.txt                 # original brief
 ```
 
 ## Getting started
@@ -174,8 +176,9 @@ If your API runs somewhere else, copy `.env.example` to `.env.local` and update:
 NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
 ```
 
-`NEXT_PUBLIC_API_URL` is used both by the browser and by Next.js server-side
-loaders, so it must be reachable from both places.
+`NEXT_PUBLIC_API_URL` is used by the browser and as the Next.js server
+fallback during local development. On Vercel leave it unset: the browser uses
+same-origin paths and the server uses the `BACKEND_URL` service binding.
 
 ### Production build locally
 
@@ -217,8 +220,10 @@ all management endpoints operate on creator `1`.
 
 | Variable | Where | Default | Purpose |
 | --- | --- | --- | --- |
-| `NEXT_PUBLIC_API_URL` | `frontend/.env.local` | `http://127.0.0.1:8000` | FastAPI base URL used by the browser and server components |
+| `NEXT_PUBLIC_API_URL` | `frontend/.env.local` | `http://127.0.0.1:8000` in dev | Public FastAPI base URL for local development; leave unset on Vercel |
+| `BACKEND_URL` | Vercel frontend service | Injected by binding | Internal backend base URL used only by Next.js server functions |
 | `DATABASE_URL` | backend shell | `sqlite:///backend/data/app.db` | Override the SQLite location (tests use a separate file) |
+| `DATA_DIR` | backend shell | `backend/data` (`/tmp/formstudio` on Vercel) | Writable folder for SQLite and uploads |
 | `CORS_ORIGINS` | backend shell | `*` | Comma-separated allowed browser origins |
 
 ## Architecture overview
@@ -227,12 +232,17 @@ all management endpoints operate on creator `1`.
 flowchart LR
     Creator[Creator browser] -->|React UI| Next[Next.js app]
     Respondent[Respondent browser] -->|public link| Next
-    Next -->|server-side fetch| API[FastAPI]
-    Creator -->|client fetch| API
-    Respondent -->|client fetch| API
+    Next -->|server-side fetch via BACKEND_URL| API[FastAPI]
+    Creator -->|client fetch to /api| API
+    Respondent -->|client fetch to /api| API
     API --> DB[(SQLite app.db)]
-    API --> Files[(data/uploads)]
+    API --> Files[(uploads folder)]
 ```
+
+On Vercel the browser calls same-origin `/api/*` and `/uploads/*` paths. Vercel
+rewrites those paths to the internal backend service; Next.js server functions
+reach the same service through the `BACKEND_URL` binding. Locally the frontend
+uses `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000` instead.
 
 - Next.js server components load the dashboard, builder, and results pages, then
   hand data to client components for editing.
@@ -314,27 +324,91 @@ npm run build     # TypeScript + production build
 
 ## Deployment
 
-The app is deployment-ready; these are the steps that still require your cloud
-account.
+### Vercel Services (one project)
 
-1. **Backend** — deploy `backend/` to Render, Railway, Fly.io, or an EC2
-   instance. Start command:
+The repository root includes `vercel.json`, so Vercel imports the repository as
+one project with two services and one public domain:
 
-   ```bash
-   uvicorn app.main:app --host 0.0.0.0 --port $PORT
-   ```
+| Service | Root | Public path | Notes |
+| --- | --- | --- | --- |
+| `backend` | `backend` | `/api/*`, `/uploads/*` | FastAPI; internal by default |
+| `frontend` | `frontend` | `/*` | Next.js; calls the backend through a binding |
 
-   Use a persistent disk mounted at `backend/data` so SQLite, uploaded files,
-   and seeded data survive restarts. Set `CORS_ORIGINS` to your frontend origin.
-2. **Frontend** — deploy `frontend/` to Vercel. Set
-   `NEXT_PUBLIC_API_URL=https://your-backend.example.com` in the project
-   environment variables, then redeploy so the value is inlined.
-3. **Verify** — open `/`, `/f/customer-feedback`, and
-   `/forms/1/results` on the deployed frontend. If the public form page reports
-   the API is unreachable, check the backend URL and CORS setting.
+The frontend service declares a binding to `backend`. Vercel injects the
+backend's internal base URL as `BACKEND_URL`; do not create that variable
+yourself. The browser never uses the internal URL. It calls same-origin
+`/api/*` and `/uploads/*`, and the top-level rewrites send those paths to the
+backend service.
 
-For a demo with no cold starts, run both processes on one small VM behind a
-reverse proxy (frontend on 3000, backend on 8000) and use a domain.
+1. Push the repository.
+2. In Vercel choose **Add New → Project** and import
+   `Realm07/typeform-clone`.
+3. Set project name `typeform-clone`, root directory `./`, and keep the
+   auto-detected **Services** preset. Vercel detects `backend` as FastAPI and
+   `frontend` as Next.js.
+4. Leave `NEXT_PUBLIC_API_URL` unset. It is only for local development; setting
+   it would bypass the same-origin `/api` routing.
+5. Deploy, then check `/`, `/f/customer-feedback`, `/forms/1/results`,
+   `/api/health`, and `/api/docs`.
+6. Replace the hosted-demo line at the top of this README with the deployment
+   URL.
+
+The checked-in `vercel.json` is:
+
+```json
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "backend": {
+      "root": "backend/",
+      "framework": "fastapi",
+      "entrypoint": "app.main:app"
+    },
+    "frontend": {
+      "root": "frontend/",
+      "framework": "nextjs",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "backend",
+          "format": "url",
+          "env": "BACKEND_URL"
+        }
+      ]
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": { "service": "backend" }
+    },
+    {
+      "source": "/uploads/(.*)",
+      "destination": { "service": "backend" }
+    },
+    {
+      "source": "/(.*)",
+      "destination": { "service": "frontend" }
+    }
+  ]
+}
+```
+
+To test the same topology locally, install the Vercel CLI (minimum 48.1.8) and
+run `vercel dev` from the repository root. It starts both services and injects
+the binding.
+
+### Durable data note
+
+Vercel Functions can only write to `/tmp`. The backend detects `VERCEL` and puts
+its SQLite file and uploads in `/tmp/formstudio`, so the deployment starts and
+seeds itself. That data is **per function instance and temporary**: it can reset
+on a cold start or redeploy, and separate instances do not share it.
+
+For a demo with durable data, deploy the backend to a host with a persistent
+disk (Render, Railway, Fly.io, or a small VM) and set `NEXT_PUBLIC_API_URL` on
+Vercel to that backend origin plus `CORS_ORIGINS` on the backend. A managed
+database and object storage are the next step for multi-instance production.
 
 ## Assumptions and limitations
 
@@ -343,16 +417,17 @@ reverse proxy (frontend on 3000, backend on 8000) and use a domain.
 - **Slugs are cosmetic.** Public uniqueness comes from the form slug; anyone with
   the link can fill a published form. Re-publishing keeps the same slug.
 - **SQLite is intentional.** It keeps the project zero-setup and easy to review.
-  A production multi-instance deployment would move to Postgres and object
-  storage.
+  Vercel runs the database in `/tmp`, so the deployed demo is temporary; use a
+  persistent disk or a managed database for durable multi-instance data.
 - **Logic jumps are value-based.** They support multiple-choice, dropdown, and
   yes/no values; rules target a question or the end of the form. The backend
   follows the reachable path for required validation.
 - **Partial responses are real rows.** They start when the respondent presses
   Start and count toward the completion rate, which is why seeded starting
   counts include abandoned sessions.
-- **File uploads** are stored on local disk and served from `/uploads`; they are
-  not scanned or CDN-backed.
+- **File uploads** are stored in the writable data folder and served by FastAPI
+  from `/uploads`; they are not scanned, CDN-backed, or shared across Vercel
+  function instances.
 - **Placeholders** for templates, integrations, team collaboration, and payments
   are intentionally UI-only.
 - Typeform is a trademark of Typeform S.L. This project is an educational clone
