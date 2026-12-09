@@ -1,0 +1,174 @@
+"""Public, no-login endpoints used by the respondent flow."""
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session, selectinload
+
+from ..database import get_db
+from ..helpers import get_public_response, normalize_answers
+from ..models import Answer, Form, Question, Response, utc_now
+from ..schemas import AnswersUpdate
+from ..serializers import form_to_dict, iso_time
+from ..validation import first_validation_error, validate_value
+
+router = APIRouter(prefix="/public", tags=["public"])
+
+
+@router.get("/forms/{slug}")
+def get_published_form(slug: str, db: Session = Depends(get_db)):
+    form = db.scalar(
+        select(Form)
+        .where(Form.slug == slug, Form.status == "published")
+        .options(selectinload(Form.questions).selectinload(Question.jumps))
+    )
+    if form is None:
+        raise HTTPException(
+            status_code=404,
+            detail="This typeform is not published or does not exist.",
+        )
+    return form_to_dict(form)
+
+
+@router.post("/forms/{slug}/responses", status_code=201)
+def start_response(slug: str, db: Session = Depends(get_db)):
+    form = db.scalar(
+        select(Form).where(Form.slug == slug, Form.status == "published")
+    )
+    if form is None:
+        raise HTTPException(
+            status_code=404,
+            detail="This typeform is not published or does not exist.",
+        )
+
+    response = Response(
+        form_id=form.id,
+        status="partial",
+        started_at=utc_now(),
+    )
+    db.add(response)
+    db.commit()
+    db.refresh(response)
+    return {
+        "public_id": response.public_id,
+        "started_at": iso_time(response.started_at),
+    }
+
+
+@router.patch("/responses/{public_id}/answers")
+def save_partial_answers(
+    public_id: str,
+    payload: AnswersUpdate,
+    db: Session = Depends(get_db),
+):
+    response = get_public_response(db, public_id)
+
+    if response.status == "completed":
+        raise HTTPException(
+            status_code=409,
+            detail="This response has already been submitted.",
+        )
+    if response.form.status != "published":
+        raise HTTPException(
+            status_code=409,
+            detail="This typeform is no longer accepting responses.",
+        )
+
+    question_by_id = {question.id: question for question in response.form.questions}
+    values = normalize_answers(payload.answers)
+
+    for question_id, value in values.items():
+        question = question_by_id.get(question_id)
+        if question is None:
+            continue
+        error = validate_value(question, value, enforce_required=False)
+        if error:
+            raise HTTPException(
+                status_code=422,
+                detail={"message": error, "question_id": question.id},
+            )
+
+    existing_answers = {
+        answer.question_id: answer for answer in response.answers
+    }
+    for question_id, value in values.items():
+        existing = existing_answers.get(question_id)
+        if existing is None:
+            db.add(
+                Answer(
+                    response_id=response.id,
+                    question_id=question_id,
+                    value=value,
+                )
+            )
+        else:
+            existing.value = value
+
+    db.commit()
+    return {"saved": len(values)}
+
+
+@router.post("/responses/{public_id}/complete")
+def complete_response(
+    public_id: str,
+    payload: AnswersUpdate,
+    db: Session = Depends(get_db),
+):
+    response = get_public_response(db, public_id)
+
+    if response.status == "completed":
+        raise HTTPException(
+            status_code=409,
+            detail="This response has already been submitted.",
+        )
+    if response.form.status != "published":
+        raise HTTPException(
+            status_code=409,
+            detail="This typeform is no longer accepting responses.",
+        )
+
+    question_by_id = {question.id: question for question in response.form.questions}
+    values = normalize_answers(payload.answers)
+
+    for question_id, value in values.items():
+        question = question_by_id.get(question_id)
+        if question is None:
+            continue
+        error = validate_value(question, value, enforce_required=True)
+        if error:
+            raise HTTPException(
+                status_code=422,
+                detail={"message": error, "question_id": question.id},
+            )
+
+    error = first_validation_error(response.form.questions, values)
+    if error is not None:
+        question, message = error
+        raise HTTPException(
+            status_code=422,
+            detail={"message": message, "question_id": question.id},
+        )
+
+    # Replace partial answers with the final, cleaned answer set.
+    db.execute(delete(Answer).where(Answer.response_id == response.id))
+    for question in response.form.questions:
+        value = values.get(question.id)
+        if value:
+            db.add(
+                Answer(
+                    response_id=response.id,
+                    question_id=question.id,
+                    value=value,
+                )
+            )
+
+    response.status = "completed"
+    response.submitted_at = utc_now()
+    db.commit()
+    db.refresh(response)
+
+    return {
+        "status": "completed",
+        "submitted_at": iso_time(response.submitted_at),
+        "thank_you_title": response.form.thank_you_title,
+        "thank_you_message": response.form.thank_you_message,
+    }
