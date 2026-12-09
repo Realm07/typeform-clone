@@ -137,12 +137,49 @@ def validate_value(
     return None
 
 
+def reached_questions(
+    questions: list[Question],
+    answers_by_question: dict[int, str],
+):
+    """Yield the questions a respondent actually sees, following logic jumps.
+
+    A jump with ``target_question_id=None`` means "go straight to the end".
+    Questions skipped by a jump are not required, even when marked required.
+    """
+
+    index_by_id = {question.id: index for index, question in enumerate(questions)}
+    visited: set[int] = set()
+    index = 0
+
+    while 0 <= index < len(questions):
+        question = questions[index]
+        if question.id in visited:
+            return
+        visited.add(question.id)
+        yield question
+
+        next_index = index + 1
+        value = (answers_by_question.get(question.id) or "").strip()
+        if value:
+            for jump in question.jumps or []:
+                if jump.value != value:
+                    continue
+                if jump.target_question_id is None:
+                    return
+                target_index = index_by_id.get(jump.target_question_id)
+                if target_index is not None:
+                    next_index = target_index
+                break
+
+        index = next_index
+
+
 def first_validation_error(
     questions: list[Question],
     answers_by_question: dict[int, str],
 ) -> tuple[Question, str] | None:
-    """Check every question in display order and return the first problem."""
-    for question in questions:
+    """Check the questions on the respondent's path, in display order."""
+    for question in reached_questions(questions, answers_by_question):
         error = validate_value(
             question,
             answers_by_question.get(question.id, ""),

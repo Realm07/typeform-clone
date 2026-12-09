@@ -158,3 +158,66 @@ def test_unpublished_form_stops_accepting(client):
         json={"answers": []},
     )
     assert blocked.status_code == 409
+
+
+def test_required_questions_skipped_by_logic_are_not_required(client):
+    created = client.post("/api/forms", json={"title": "Logic path"}).json()
+    form_id = created["id"]
+
+    choice = client.post(
+        f"/api/forms/{form_id}/questions",
+        json={
+            "type": "multiple_choice",
+            "title": "Pick a path",
+            "required": True,
+            "options": ["Skip", "Stay"],
+        },
+    ).json()
+    skipped = client.post(
+        f"/api/forms/{form_id}/questions",
+        json={"type": "short_text", "title": "Skipped question", "required": True},
+    ).json()
+    final = client.post(
+        f"/api/forms/{form_id}/questions",
+        json={"type": "short_text", "title": "Last question", "required": True},
+    ).json()
+
+    client.patch(
+        f"/api/forms/{form_id}/questions/{choice['id']}",
+        json={
+            "jumps": [
+                {"value": "Skip", "target_question_id": final["id"]},
+            ]
+        },
+    )
+    form = client.post(f"/api/forms/{form_id}/publish").json()
+
+    # The skipped question stays required only when the respondent takes that path.
+    skipped_path = client.post(
+        f"/api/public/forms/{form['slug']}/responses"
+    ).json()
+    completed = client.post(
+        f"/api/public/responses/{skipped_path['public_id']}/complete",
+        json={
+            "answers": [
+                {"question_id": choice["id"], "value": "Skip"},
+                {"question_id": final["id"], "value": "Finished"},
+            ]
+        },
+    )
+    assert completed.status_code == 200
+
+    stayed_path = client.post(
+        f"/api/public/forms/{form['slug']}/responses"
+    ).json()
+    blocked = client.post(
+        f"/api/public/responses/{stayed_path['public_id']}/complete",
+        json={
+            "answers": [
+                {"question_id": choice["id"], "value": "Stay"},
+                {"question_id": final["id"], "value": "Finished"},
+            ]
+        },
+    )
+    assert blocked.status_code == 422
+    assert blocked.json()["detail"]["question_id"] == skipped["id"]

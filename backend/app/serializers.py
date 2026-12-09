@@ -73,9 +73,13 @@ def form_summary_to_dict(
         "theme_color": form.theme_color,
         "background_color": form.background_color,
         "background_color_2": form.background_color_2,
+        "font_family": form.font_family,
         "question_count": question_count,
         "response_count": response_count,
         "partial_count": partial_count,
+        "preview_questions": [
+            question.title for question in form.questions[:2]
+        ],
         "created_at": iso_time(form.created_at),
         "updated_at": iso_time(form.updated_at),
     }

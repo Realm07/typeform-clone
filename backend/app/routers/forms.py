@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ..database import get_db
 from ..helpers import (
@@ -25,22 +25,15 @@ def list_forms(db: Session = Depends(get_db)):
     forms = db.scalars(
         select(Form)
         .where(Form.creator_id == DEFAULT_CREATOR_ID)
+        .options(selectinload(Form.questions))
         .order_by(Form.updated_at.desc())
     ).all()
 
     form_ids = [form.id for form in forms]
-    question_counts: dict[int, int] = {}
     completed_counts: dict[int, int] = {}
     partial_counts: dict[int, int] = {}
 
     if form_ids:
-        question_counts = dict(
-            db.execute(
-                select(Question.form_id, func.count(Question.id))
-                .where(Question.form_id.in_(form_ids))
-                .group_by(Question.form_id)
-            ).all()
-        )
         completed_counts = dict(
             db.execute(
                 select(Response.form_id, func.count(Response.id))
@@ -65,7 +58,7 @@ def list_forms(db: Session = Depends(get_db)):
     return [
         form_summary_to_dict(
             form,
-            question_count=question_counts.get(form.id, 0),
+            question_count=len(form.questions),
             response_count=completed_counts.get(form.id, 0),
             partial_count=partial_counts.get(form.id, 0),
         )
