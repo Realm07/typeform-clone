@@ -155,6 +155,10 @@ hosted-demo placeholder in the README.**
   development keeps `backend/data`.
 - Verified a production build with no `NEXT_PUBLIC_API_URL`: server-rendered
   pages loaded through `BACKEND_URL` and the client bundle used relative URLs.
+- The project owner confirmed the final topology on 2026-12-09: service names,
+  roots, `/api` + `/uploads` public paths, the frontend → backend
+  `BACKEND_URL` binding, and temporary SQLite in `/tmp` for the hosted demo.
+  The Vercel project will be imported from the dashboard.
 
 ## Decisions log
 
