@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from ..database import get_db
@@ -12,6 +13,25 @@ from ..serializers import form_to_dict, iso_time
 from ..validation import first_validation_error, validate_value
 
 router = APIRouter(prefix="/public", tags=["public"])
+
+
+def _store_answers(db: Session, response: Response, values: dict[int, str]) -> None:
+    """Insert or update answers for a partially completed response."""
+    existing_answers = {
+        answer.question_id: answer for answer in response.answers
+    }
+    for question_id, value in values.items():
+        existing = existing_answers.get(question_id)
+        if existing is None:
+            db.add(
+                Answer(
+                    response_id=response.id,
+                    question_id=question_id,
+                    value=value,
+                )
+            )
+        else:
+            existing.value = value
 
 
 @router.get("/forms/{slug}")
@@ -87,23 +107,30 @@ def save_partial_answers(
                 detail={"message": error, "question_id": question.id},
             )
 
-    existing_answers = {
-        answer.question_id: answer for answer in response.answers
-    }
-    for question_id, value in values.items():
-        existing = existing_answers.get(question_id)
-        if existing is None:
-            db.add(
-                Answer(
-                    response_id=response.id,
-                    question_id=question_id,
-                    value=value,
-                )
+    try:
+        _store_answers(db, response, values)
+        db.commit()
+    except IntegrityError:
+        # A concurrent partial save inserted the same answer, or the response
+        # was completed between the status check and this commit. Reload once
+        # and either apply the update or report the completed response.
+        db.rollback()
+        response = get_public_response(db, public_id)
+        if response.status == "completed":
+            raise HTTPException(
+                status_code=409,
+                detail="This response has already been submitted.",
             )
-        else:
-            existing.value = value
+        try:
+            _store_answers(db, response, values)
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="This response is being submitted. Please retry.",
+            )
 
-    db.commit()
     return {"saved": len(values)}
 
 

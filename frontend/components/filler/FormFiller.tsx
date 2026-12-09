@@ -169,16 +169,6 @@ export function FormFiller({ form }: FormFillerProps) {
         return;
       }
 
-      if (publicId && value) {
-        api
-          .savePartialAnswers(publicId, [
-            { question_id: current.id, value },
-          ])
-          .catch(() => {
-            // Losing a background save is fine; the final submit resends.
-          });
-      }
-
       let target: number | "end" =
         index + 1 >= questions.length ? "end" : index + 1;
 
@@ -196,6 +186,18 @@ export function FormFiller({ form }: FormFillerProps) {
             }
           }
         }
+      }
+
+      // The final submit already sends every answer. Skipping the background
+      // save here avoids racing a partial PATCH against completion.
+      if (publicId && value && target !== "end") {
+        api
+          .savePartialAnswers(publicId, [
+            { question_id: current.id, value },
+          ])
+          .catch(() => {
+            // Losing a background save is fine; the final submit resends.
+          });
       }
 
       if (target === "end") {

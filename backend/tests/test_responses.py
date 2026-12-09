@@ -64,6 +64,13 @@ def test_full_public_response_flow(client):
     assert partial.status_code == 200
     assert partial.json()["saved"] == 1
 
+    repeated_partial = client.patch(
+        f"/api/public/responses/{public_id}/answers",
+        json={"answers": [{"question_id": questions["starter"]["id"], "value": "Ada"}]},
+    )
+    assert repeated_partial.status_code == 200
+    assert repeated_partial.json()["saved"] == 1
+
     invalid_partial = client.patch(
         f"/api/public/responses/{public_id}/answers",
         json={"answers": [{"question_id": questions["email"]["id"], "value": "nope"}]},
@@ -96,6 +103,12 @@ def test_full_public_response_flow(client):
         json={"answers": answers},
     )
     assert duplicate_complete.status_code == 409
+
+    late_partial = client.patch(
+        f"/api/public/responses/{public_id}/answers",
+        json={"answers": [{"question_id": questions["starter"]["id"], "value": "Grace"}]},
+    )
+    assert late_partial.status_code == 409
 
     summary = client.get(f"/api/forms/{form['id']}/summary").json()
     assert summary["started_responses"] == 1

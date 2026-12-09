@@ -177,6 +177,10 @@ hosted-demo placeholder in the README.**
   while a question is leaving. The global
   `prefers-reduced-motion: reduce` rule collapses every animation and the JS
   timer to zero.
+- Fixed a partial-answer/completion race found during browser testing. The final
+  submit no longer fires a background partial PATCH, and the PATCH endpoint
+  retries once after a concurrent insert, then returns `409` if the response is
+  already completed.
 - Verified TypeScript and the production build after the motion pass.
 
 ## Decisions log
@@ -316,6 +320,7 @@ Document Vercel Services deployment and storage limits
 Record Vercel-mode verification in the build log
 Confirm final Vercel topology in the build log
 Add motion and transitions to the respondent flow
+Prevent partial-answer saves from racing completion
 ```
 
 ## Known limitations
