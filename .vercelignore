@@ -1,0 +1,11 @@
+# Local-only files that should not be uploaded to Vercel.
+.git
+.gitignore
+backend/.venv
+backend/data
+backend/.pytest_cache
+backend/tests
+frontend/.next
+frontend/node_modules
+frontend/.env.local
+*.log
