@@ -275,6 +275,16 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
   async function handleDeleteQuestion() {
     if (!deleteTarget) return;
     setDeleting(true);
+
+    // Drop any debounced edits for the question we are about to remove so a
+    // late save cannot fire against a deleted id.
+    const pendingTimer = questionTimers.current.get(deleteTarget.id);
+    if (pendingTimer) {
+      window.clearTimeout(pendingTimer);
+      questionTimers.current.delete(deleteTarget.id);
+    }
+    questionPatches.current.delete(deleteTarget.id);
+
     const deletedIndex = form.questions.findIndex(
       (question) => question.id === deleteTarget.id,
     );
