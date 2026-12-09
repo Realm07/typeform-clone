@@ -246,9 +246,10 @@ cd7d0da Add Next.js frontend foundation and dashboard
 b6c2a97 Add public conversational form flow
 3647f77 Add drag-and-drop form builder with logic and themes
 5a68401 Add results summary, response list, detail, and CSV export
+b7626a3 Add Escape keyboard shortcut to respondent flow
+0cdd0bd Add README, architecture diagrams, API reference, and build log
+15efaf8 Cancel pending question saves when deleting a question
 ```
-
-The docs commit follows this log.
 
 ## Known limitations
 
