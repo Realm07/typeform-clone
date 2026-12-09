@@ -25,6 +25,7 @@ hosted-demo placeholder in the README.**
 | Frontend production build | Passing |
 | Mobile layout verification | Done at 390/820/1440 px |
 | README / architecture / API docs | Done |
+| Public GitHub repository | Published |
 | Hosted demo | Not deployed (needs cloud account) |
 
 ## Milestones

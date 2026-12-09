@@ -5,6 +5,8 @@ order, pick colors and fonts, publish a shareable link, and collect answers in t
 signature one-question-at-a-time respondent flow. Results include summary charts,
 individual responses, partial-response tracking, and CSV export.
 
+> **Repository:** [github.com/Realm07/typeform-clone](https://github.com/Realm07/typeform-clone)
+>
 > **Hosted demo:** add your deployed URL here after following
 > [Deployment](#deployment). No cloud credentials were available while building
 > this repository, so it ships as a locally runnable, deployment-ready project
