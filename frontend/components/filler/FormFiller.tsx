@@ -238,6 +238,12 @@ export function FormFiller({ form }: FormFillerProps) {
       const isTyping =
         tag === "input" || tag === "textarea" || tag === "select";
 
+      if (event.key === "Escape") {
+        event.preventDefault();
+        goBack();
+        return;
+      }
+
       if (
         event.key === "Enter" &&
         !event.shiftKey &&
