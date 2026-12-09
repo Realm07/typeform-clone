@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent, type CSSProperties } from "react";
 import { Icon } from "@/components/shared/Icon";
 import { api, getErrorMessage } from "@/lib/api";
 import type { Question } from "@/lib/types";
@@ -136,6 +136,7 @@ export function QuestionField({
               }
               onClick={() => onChange(option)}
               aria-pressed={selected}
+              style={{ "--option-index": index } as CSSProperties}
             >
               {showKeys ? (
                 <span className="fill-option-key">{optionLetter(index)}</span>
@@ -172,6 +173,7 @@ export function QuestionField({
                 onClick={() => onChange(String(rating))}
                 aria-pressed={selected}
                 aria-label={`Rate ${rating} out of ${scale}`}
+                style={{ "--option-index": rating - 1 } as CSSProperties}
               >
                 {rating}
               </button>

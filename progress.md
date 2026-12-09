@@ -22,6 +22,7 @@ hosted-demo placeholder in the README.**
 | Partial responses + completion rate | Done |
 | CSV export | Done |
 | File uploads | Done |
+| Respondent motion + transitions | Done |
 | Backend tests | 16 passing |
 | Frontend production build | Passing |
 | Mobile layout verification | Done at 390/820/1440 px |
@@ -160,6 +161,24 @@ hosted-demo placeholder in the README.**
   `BACKEND_URL` binding, and temporary SQLite in `/tmp` for the hosted demo.
   The Vercel project will be imported from the dashboard.
 
+### 9. Respondent motion and transitions — done
+
+- Added a real outgoing/incoming question transition: forward answers leave
+  upward and enter from below; Back reverses the motion.
+- Staggered the question heading, answer field, controls, and each choice or
+  rating button so the screen assembles instead of appearing all at once.
+- Animated the welcome and ending screens in sequence, added a drawn checkmark
+  and a single ripple on the completion screen, and added drifting background
+  light that respects each theme's colors.
+- Smoothed the progress bar, added hover/press feedback and a light sweep to the
+  primary button, animated selected checks, uploads, dropzone hover, and error
+  messages.
+- Kept the transition timer short (210 ms) and disabled the OK/Back controls
+  while a question is leaving. The global
+  `prefers-reduced-motion: reduce` rule collapses every animation and the JS
+  timer to zero.
+- Verified TypeScript and the production build after the motion pass.
+
 ## Decisions log
 
 | Decision | Why |
@@ -278,19 +297,25 @@ Smoke-tested routes while both servers ran:
 Commits are intentionally small and reviewable:
 
 ```text
-38d495d chore: initialize repository
-2102890 feat(backend): add FastAPI API, SQLite schema, seed data, and tests
-f890126 fix(backend): validate only questions reachable through logic jumps
-cd7d0da Add Next.js frontend foundation and dashboard
-b6c2a97 Add public conversational form flow
-3647f77 Add drag-and-drop form builder with logic and themes
-5a68401 Add results summary, response list, detail, and CSV export
-b7626a3 Add Escape keyboard shortcut to respondent flow
-0cdd0bd Add README, architecture diagrams, API reference, and build log
-15efaf8 Cancel pending question saves when deleting a question
-4da8d3a Add Vercel multi-service configuration
-277b054 Use Vercel service binding and writable data paths
-693fb8a Document Vercel Services deployment and storage limits
+chore: initialize repository
+feat(backend): add FastAPI API, SQLite schema, seed data, and tests
+fix(backend): validate only questions reachable through logic jumps
+Add Next.js frontend foundation and dashboard
+Add public conversational form flow
+Add drag-and-drop form builder with logic and themes
+Add results summary, response list, detail, and CSV export
+Add Escape keyboard shortcut to respondent flow
+Add README, architecture diagrams, API reference, and build log
+Cancel pending question saves when deleting a question
+Update build log with final commits
+Simplify logic diagram label for Mermaid compatibility
+Add public repository link
+Add Vercel multi-service configuration
+Use Vercel service binding and writable data paths
+Document Vercel Services deployment and storage limits
+Record Vercel-mode verification in the build log
+Confirm final Vercel topology in the build log
+Add motion and transitions to the respondent flow
 ```
 
 ## Known limitations

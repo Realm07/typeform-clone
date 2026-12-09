@@ -28,8 +28,10 @@ export function FormFiller({ form }: FormFillerProps) {
   const [startError, setStartError] = useState("");
   const [finished, setFinished] = useState<CompleteResponseResult | null>(null);
   const [history, setHistory] = useState<number[]>([]);
+  const [leaving, setLeaving] = useState<"forward" | "back" | null>(null);
   const navigationLock = useRef(false);
   const startLock = useRef(false);
+  const leaveTimer = useRef<number | null>(null);
   const fieldAreaRef = useRef<HTMLDivElement>(null);
 
   const current: Question | undefined = questions[index];
@@ -39,6 +41,14 @@ export function FormFiller({ form }: FormFillerProps) {
 
   const themeStyle = useMemo(() => formThemeStyle(form), [form]);
 
+  useEffect(() => {
+    return () => {
+      if (leaveTimer.current !== null) {
+        window.clearTimeout(leaveTimer.current);
+      }
+    };
+  }, []);
+
   const setAnswer = useCallback((questionId: number, value: string) => {
     setAnswers((currentAnswers) => ({ ...currentAnswers, [questionId]: value }));
     setErrors((currentErrors) => {
@@ -46,6 +56,36 @@ export function FormFiller({ form }: FormFillerProps) {
       return { ...currentErrors, [questionId]: "" };
     });
   }, []);
+
+  const transitionTo = useCallback(
+    (
+      target: number,
+      nextDirection: "forward" | "back",
+      updateHistory?: (entries: number[]) => number[],
+    ) => {
+      if (leaveTimer.current !== null) return;
+
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      setLeaving(nextDirection);
+      leaveTimer.current = window.setTimeout(
+        () => {
+          if (updateHistory) {
+            setHistory(updateHistory);
+          }
+          setDirection(nextDirection);
+          setIndex(target);
+          setLeaving(null);
+          leaveTimer.current = null;
+          navigationLock.current = false;
+        },
+        reducedMotion ? 0 : 210,
+      );
+    },
+    [],
+  );
 
   const startForm = useCallback(async () => {
     if (startLock.current || questions.length === 0) return;
@@ -114,8 +154,9 @@ export function FormFiller({ form }: FormFillerProps) {
   );
 
   const goNext = useCallback(async () => {
-    if (!current || navigationLock.current || submitting) return;
+    if (!current || navigationLock.current || submitting || leaving) return;
     navigationLock.current = true;
+    let handedOff = false;
 
     try {
       const value = answers[current.id] || "";
@@ -162,24 +203,39 @@ export function FormFiller({ form }: FormFillerProps) {
         return;
       }
 
-      setDirection(target > index ? "forward" : "back");
-      setHistory((previous) => [...previous, index]);
-      setIndex(target);
+      handedOff = true;
+      transitionTo(target, target > index ? "forward" : "back", (entries) => [
+        ...entries,
+        index,
+      ]);
     } finally {
-      navigationLock.current = false;
+      if (!handedOff) {
+        navigationLock.current = false;
+      }
     }
-  }, [answers, completeForm, current, index, publicId, questions, submitting]);
+  }, [
+    answers,
+    completeForm,
+    current,
+    index,
+    leaving,
+    publicId,
+    questions,
+    submitting,
+    transitionTo,
+  ]);
 
   const goBack = useCallback(() => {
-    if (submitting) return;
+    if (submitting || leaving) return;
 
     // Follow the respondent's own path, not the raw question order. This
     // matters when logic jumps skipped one or more questions.
     if (history.length > 0) {
       const previous = history[history.length - 1];
-      setHistory((entries) => entries.slice(0, -1));
-      setDirection(previous > index ? "forward" : "back");
-      setIndex(previous);
+      navigationLock.current = true;
+      transitionTo(previous, previous > index ? "forward" : "back", (entries) =>
+        entries.slice(0, -1),
+      );
       return;
     }
 
@@ -189,9 +245,9 @@ export function FormFiller({ form }: FormFillerProps) {
       return;
     }
 
-    setDirection("back");
-    setIndex(Math.max(0, index - 1));
-  }, [history, index, submitting]);
+    navigationLock.current = true;
+    transitionTo(Math.max(0, index - 1), "back");
+  }, [history, index, leaving, submitting, transitionTo]);
 
   const chooseOption = useCallback(
     (question: Question, choiceIndex: number) => {
@@ -463,11 +519,15 @@ export function FormFiller({ form }: FormFillerProps) {
       <main className="filler-main filler-main-question">
         <div
           key={`${current.id}-${direction}`}
-          className={
-            direction === "forward"
-              ? "filler-question filler-question-forward"
-              : "filler-question filler-question-back"
-          }
+          className={[
+            "filler-question",
+            leaving
+              ? `filler-question-exit-${leaving}`
+              : direction === "forward"
+                ? "filler-question-forward"
+                : "filler-question-back",
+          ].join(" ")}
+          aria-busy={leaving !== null}
         >
           <div className="filler-question-heading">
             <span className="filler-question-number">
@@ -510,7 +570,7 @@ export function FormFiller({ form }: FormFillerProps) {
               type="button"
               className="filler-primary-button filler-ok-button"
               onClick={() => void goNext()}
-              disabled={submitting}
+              disabled={submitting || leaving !== null}
             >
               {submitting ? <span className="spinner" /> : null}
               {submitting ? "Submitting…" : "OK"}
@@ -522,7 +582,12 @@ export function FormFiller({ form }: FormFillerProps) {
           </div>
 
           {index > 0 || current.type !== "short_text" ? (
-            <button type="button" className="filler-back" onClick={goBack}>
+            <button
+              type="button"
+              className="filler-back"
+              onClick={goBack}
+              disabled={leaving !== null}
+            >
               <Icon name="arrow-up" size={15} />
               Back
             </button>

@@ -16,6 +16,7 @@
 .filler-backdrop {
   position: fixed;
   inset: 0;
+  overflow: hidden;
   pointer-events: none;
   background:
     radial-gradient(
@@ -28,6 +29,34 @@
       color-mix(in srgb, var(--form-text) 5%, transparent),
       transparent 46%
     );
+}
+
+.filler-backdrop::before,
+.filler-backdrop::after {
+  content: "";
+  position: absolute;
+  width: 44vmax;
+  height: 44vmax;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--form-primary) 12%, transparent),
+    transparent 66%
+  );
+  opacity: 0.55;
+  animation: filler-drift 18s ease-in-out infinite alternate;
+}
+
+.filler-backdrop::before {
+  top: -20vmax;
+  right: -12vmax;
+}
+
+.filler-backdrop::after {
+  bottom: -24vmax;
+  left: -14vmax;
+  animation-duration: 24s;
+  animation-delay: -8s;
 }
 
 .filler-topbar {
@@ -71,7 +100,8 @@
   height: 100%;
   border-radius: 0 3px 3px 0;
   background: var(--form-primary);
-  transition: width 420ms cubic-bezier(0.2, 0.8, 0.25, 1);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--form-primary) 55%, transparent);
+  transition: width 560ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .filler-main {
@@ -98,7 +128,37 @@
 .filler-welcome,
 .filler-ending {
   width: min(100%, 780px);
-  animation: filler-rise 450ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
+  animation: filler-fade 260ms ease both;
+}
+
+.filler-welcome .filler-kicker {
+  animation: filler-content-in 460ms cubic-bezier(0.2, 0.8, 0.25, 1) 40ms
+    backwards;
+}
+
+.filler-welcome-title {
+  animation: filler-content-in 520ms cubic-bezier(0.2, 0.8, 0.25, 1) 80ms
+    backwards;
+}
+
+.filler-welcome-description {
+  animation: filler-content-in 520ms cubic-bezier(0.2, 0.8, 0.25, 1) 140ms
+    backwards;
+}
+
+.filler-welcome-meta {
+  animation: filler-content-in 520ms cubic-bezier(0.2, 0.8, 0.25, 1) 190ms
+    backwards;
+}
+
+.filler-welcome .filler-primary-button {
+  animation: filler-content-in 520ms cubic-bezier(0.2, 0.8, 0.25, 1) 240ms
+    backwards;
+}
+
+.filler-welcome-hint {
+  animation: filler-content-in 460ms cubic-bezier(0.2, 0.8, 0.25, 1) 300ms
+    backwards;
 }
 
 .filler-kicker {
@@ -136,6 +196,7 @@
 }
 
 .filler-primary-button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -146,6 +207,7 @@
   padding: 0 24px;
   border: 0;
   border-radius: 6px;
+  overflow: hidden;
   background: var(--form-primary);
   color: var(--form-primary-text);
   font-family: var(--font-ui);
@@ -156,13 +218,40 @@
   box-shadow: 0 1px 2px color-mix(in srgb, var(--form-text) 12%, transparent);
 }
 
+.filler-primary-button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 32%,
+    color-mix(in srgb, var(--form-primary-text) 20%, transparent) 50%,
+    transparent 68%
+  );
+  transform: translateX(-130%);
+  transition: transform 560ms ease;
+  pointer-events: none;
+}
+
+.filler-primary-button svg {
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+
 .filler-primary-button:hover:not(:disabled) {
   transform: translateY(-1px);
   box-shadow: 0 8px 22px color-mix(in srgb, var(--form-text) 18%, transparent);
 }
 
+.filler-primary-button:hover:not(:disabled)::after {
+  transform: translateX(130%);
+}
+
+.filler-primary-button:hover:not(:disabled) svg {
+  transform: translateX(3px);
+}
+
 .filler-primary-button:active:not(:disabled) {
-  transform: translateY(0);
+  transform: translateY(0) scale(0.985);
 }
 
 .filler-primary-button:disabled {
@@ -214,11 +303,41 @@
 }
 
 .filler-question-forward {
-  animation: filler-rise 380ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
+  animation: filler-enter-forward 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .filler-question-back {
-  animation: filler-sink 320ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
+  animation: filler-enter-back 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.filler-question-exit-forward {
+  animation: filler-exit-forward 200ms cubic-bezier(0.4, 0, 0.7, 0.2) both;
+  pointer-events: none;
+}
+
+.filler-question-exit-back {
+  animation: filler-exit-back 200ms cubic-bezier(0.4, 0, 0.7, 0.2) both;
+  pointer-events: none;
+}
+
+.filler-question-heading {
+  animation: filler-content-in 460ms cubic-bezier(0.22, 1, 0.36, 1) 40ms
+    backwards;
+}
+
+.filler-field {
+  animation: filler-content-in 460ms cubic-bezier(0.22, 1, 0.36, 1) 110ms
+    backwards;
+}
+
+.filler-controls {
+  animation: filler-content-in 460ms cubic-bezier(0.22, 1, 0.36, 1) 170ms
+    backwards;
+}
+
+.filler-question > .filler-back {
+  animation: filler-content-in 420ms cubic-bezier(0.22, 1, 0.36, 1) 220ms
+    backwards;
 }
 
 .filler-question-heading {
@@ -365,8 +484,10 @@
   font-family: var(--form-font);
   font-size: 16px;
   text-align: left;
-  transition: border-color 140ms ease, background 140ms ease,
-    transform 140ms ease;
+  animation: filler-option-in 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(120ms + var(--option-index, 0) * 55ms);
+  transition: border-color 160ms ease, background 160ms ease,
+    box-shadow 160ms ease, transform 160ms ease;
 }
 
 .fill-options-inline .fill-option {
@@ -377,10 +498,11 @@
 .fill-option:hover {
   border-color: var(--form-text);
   transform: translateX(2px);
+  box-shadow: 0 6px 18px -12px color-mix(in srgb, var(--form-text) 55%, transparent);
 }
 
 .fill-options-inline .fill-option:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
 }
 
 .fill-option-key {
@@ -397,6 +519,8 @@
   font-size: 11px;
   font-weight: 600;
   color: var(--form-muted);
+  transition: border-color 160ms ease, background 160ms ease,
+    color 160ms ease;
 }
 
 .fill-option-label {
@@ -414,11 +538,17 @@
   border-radius: 50%;
   background: var(--form-primary);
   color: var(--form-primary-text);
+  animation: filler-check-pop 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .fill-option-selected {
   border-color: var(--form-text);
   background: color-mix(in srgb, var(--form-text) 9%, transparent);
+  transform: translateX(2px);
+}
+
+.fill-options-inline .fill-option-selected {
+  transform: translateY(-2px);
 }
 
 .fill-option-selected .fill-option-key {
@@ -449,19 +579,24 @@
   font-family: var(--font-ui);
   font-size: 16px;
   font-weight: 600;
-  transition: background 140ms ease, color 140ms ease,
-    transform 140ms ease;
+  animation: filler-option-in 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(120ms + var(--option-index, 0) * 45ms);
+  transition: background 160ms ease, color 160ms ease,
+    border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
 .fill-rating-button:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
   border-color: var(--form-text);
+  box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--form-text) 55%, transparent);
 }
 
 .fill-rating-button-selected {
   border-color: var(--form-primary);
   background: var(--form-primary);
   color: var(--form-primary-text);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--form-primary) 70%, transparent);
 }
 
 .fill-rating-labels {
@@ -484,6 +619,14 @@
   color: var(--form-error);
 }
 
+.filler-error,
+.filler-inline-error,
+.fill-error,
+.fill-upload-error,
+.preview-filler-error {
+  animation: filler-error-in 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* File upload */
 .fill-upload {
   max-width: 600px;
@@ -504,12 +647,20 @@
   color: var(--form-text);
   text-align: center;
   cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease;
+  transition: border-color 180ms ease, background 180ms ease,
+    box-shadow 180ms ease, transform 180ms ease;
 }
 
 .fill-upload-dropzone:hover {
   border-color: var(--form-text);
   background: color-mix(in srgb, var(--form-text) 8%, transparent);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px -20px color-mix(in srgb, var(--form-text) 65%, transparent);
+}
+
+.fill-upload-dropzone:focus-within {
+  border-color: var(--form-text);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--form-text) 12%, transparent);
 }
 
 .fill-upload-uploading {
@@ -527,6 +678,13 @@
   border: 1px solid var(--form-line);
   border-radius: 50%;
   color: var(--form-text);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease;
+}
+
+.fill-upload-dropzone:hover .fill-upload-icon {
+  transform: translateY(-3px);
+  border-color: var(--form-text);
 }
 
 .fill-upload-title {
@@ -550,6 +708,7 @@
   border: 1px solid var(--form-line);
   border-radius: 7px;
   background: color-mix(in srgb, var(--form-text) 5%, transparent);
+  animation: filler-content-in 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .fill-upload-file-icon {
@@ -641,6 +800,11 @@
   color: var(--form-text);
 }
 
+.filler-back:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .filler-footer {
   position: relative;
   z-index: 1;
@@ -667,6 +831,7 @@
    Ending screen
    ------------------------------------------------------------------ */
 .filler-ending-icon {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -676,7 +841,43 @@
   border-radius: 50%;
   background: var(--form-primary);
   color: var(--form-primary-text);
-  animation: filler-pop 450ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
+  animation: filler-pop 520ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+}
+
+.filler-ending-icon::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 1.5px solid var(--form-primary);
+  border-radius: 50%;
+  animation: filler-ripple 1000ms cubic-bezier(0.22, 1, 0.36, 1) 320ms both;
+}
+
+.filler-ending-icon svg path {
+  stroke-dasharray: 26;
+  stroke-dashoffset: 26;
+  animation: filler-check-draw 440ms cubic-bezier(0.4, 0, 0.2, 1) 360ms
+    forwards;
+}
+
+.filler-ending .filler-kicker {
+  animation: filler-content-in 460ms cubic-bezier(0.2, 0.8, 0.25, 1) 120ms
+    backwards;
+}
+
+.filler-ending-title {
+  animation: filler-content-in 520ms cubic-bezier(0.2, 0.8, 0.25, 1) 160ms
+    backwards;
+}
+
+.filler-ending-message {
+  animation: filler-content-in 520ms cubic-bezier(0.2, 0.8, 0.25, 1) 220ms
+    backwards;
+}
+
+.filler-ending-actions {
+  animation: filler-content-in 520ms cubic-bezier(0.2, 0.8, 0.25, 1) 280ms
+    backwards;
 }
 
 .filler-ending-title {
@@ -714,6 +915,11 @@
   font-weight: 500;
   color: var(--form-muted);
   border-bottom: 1px solid transparent;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+
+.filler-secondary-link svg {
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.25, 1);
 }
 
 .filler-secondary-link:hover {
@@ -721,28 +927,85 @@
   border-bottom-color: var(--form-line);
 }
 
+.filler-secondary-link:hover svg {
+  transform: translateX(3px);
+}
+
 /* ------------------------------------------------------------------
    Animations
    ------------------------------------------------------------------ */
-@keyframes filler-rise {
+@keyframes filler-fade {
   from {
     opacity: 0;
-    transform: translateY(18px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
-@keyframes filler-sink {
+@keyframes filler-content-in {
   from {
     opacity: 0;
-    transform: translateY(-14px);
+    transform: translate3d(0, 12px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes filler-option-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes filler-enter-forward {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 34px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes filler-enter-back {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -28px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes filler-exit-forward {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -28px, 0) scale(0.99);
+  }
+}
+
+@keyframes filler-exit-back {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0) scale(0.99);
   }
 }
 
@@ -754,6 +1017,68 @@
   to {
     opacity: 1;
     transform: scale(1);
+  }
+}
+
+@keyframes filler-check-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes filler-error-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0);
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(2px, 0, 0);
+  }
+  75% {
+    transform: translate3d(-2px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes filler-drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(3vmax, 4vmax, 0) scale(1.08);
+  }
+}
+
+@keyframes filler-ripple {
+  from {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+@keyframes filler-check-draw {
+  from {
+    stroke-dashoffset: 26;
+  }
+  to {
+    stroke-dashoffset: 0;
   }
 }
 
