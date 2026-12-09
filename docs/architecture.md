@@ -140,7 +140,7 @@ submitted values, and validates required questions encountered along that path.
 ```mermaid
 flowchart TD
     Start([questions sorted by position]) --> Init[index = 0, values = answers map]
-    Init --> Check{index < length?}
+    Init --> Check{more questions?}
     Check -- no --> Done([path complete])
     Check -- yes --> Q[current question]
     Q --> Value{value present?}
