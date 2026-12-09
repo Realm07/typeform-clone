@@ -219,6 +219,15 @@ npm.cmd run build
 Routes are all dynamic except `/_not-found` and `/icon.svg`; the build does not
 require the API to be running.
 
+### Vercel-mode check
+
+- Temporarily hid `frontend/.env.local` and rebuilt the frontend.
+- Started production with only `BACKEND_URL=http://127.0.0.1:8000` set.
+- `/`, `/f/customer-feedback`, `/forms/1`, and `/forms/1/results` returned 200.
+- The server bundle read `process.env.BACKEND_URL`; the browser bundle used
+  same-origin `/api` paths and contained no localhost API URL.
+- Restored `.env.local` and rebuilt for normal local development.
+
 ### Manual browser checks
 
 Screenshots captured with headless Chrome DevTools device emulation:
@@ -275,6 +284,9 @@ b6c2a97 Add public conversational form flow
 b7626a3 Add Escape keyboard shortcut to respondent flow
 0cdd0bd Add README, architecture diagrams, API reference, and build log
 15efaf8 Cancel pending question saves when deleting a question
+4da8d3a Add Vercel multi-service configuration
+277b054 Use Vercel service binding and writable data paths
+693fb8a Document Vercel Services deployment and storage limits
 ```
 
 ## Known limitations
