@@ -205,6 +205,10 @@ copy of the README; it is the project log.
 - Verified 18 browser behaviors covering session reuse, completion, results URL
   state, keyboard menus, modal/nav focus traps, mobile controls, and console
   errors.
+- Verified the fallback on the live deployment by forcing the normal completion
+  request to an unknown session id: the browser received the 404, retried by
+  slug, and showed the thank-you screen. Temporary verification forms and
+  responses were deleted afterward.
 
 ## Decisions log
 
@@ -360,6 +364,7 @@ Add motion and transitions to the respondent flow
 Prevent partial-answer saves from racing completion
 Make response completion resilient to lost sessions
 Improve keyboard access and interaction polish
+Polish mobile builder navigation and filter semantics
 ```
 
 ## Known limitations
