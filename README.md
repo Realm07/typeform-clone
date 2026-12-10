@@ -9,8 +9,10 @@ individual responses, partial-response tracking, and CSV export.
 >
 > **Hosted demo:** [typeform.shees.dev](https://typeform.shees.dev/)
 >
-> The Vercel deployment keeps SQLite in `/tmp`, so demo data can reset on a cold
-> start or redeploy. Run it locally for durable data.
+> The backend uses Postgres when `DATABASE_URL` (or Vercel Postgres'
+> `POSTGRES_URL`) is set, and falls back to SQLite for zero-setup local work.
+> Without a shared database, Vercel keeps SQLite in per-instance `/tmp` and
+> forms can appear to vanish between requests.
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
@@ -79,7 +81,7 @@ collaboration, and payments, as allowed by the brief.
 | Frontend | Next.js 16 (App Router), React 19, TypeScript 5.9 |
 | Styling | Plain CSS split by area (no UI framework), inline SVG icons |
 | Backend | Python 3.11+, FastAPI 0.115, SQLAlchemy 2.0 |
-| Database | SQLite (local file or `/tmp` on Vercel) |
+| Database | SQLite locally; Postgres on Vercel via `DATABASE_URL` |
 | Tests | pytest + FastAPI TestClient |
 | HTTP | Browser and Next.js server both call the FastAPI API |
 | Deployment | Vercel Services with a frontend → backend service binding |
@@ -95,7 +97,7 @@ fetch calls, CSS, and small reusable components to stay fast and readable.
 ├── backend/
 │   ├── app/
 │   │   ├── main.py             # FastAPI app, CORS, upload serving, health
-│   │   ├── database.py         # SQLite engine and session helpers
+│   │   ├── database.py         # Engine, SQLite/Postgres switching, sessions
 │   │   ├── models.py           # SQLAlchemy tables
 │   │   ├── schemas.py          # Pydantic request models
 │   │   ├── serializers.py      # API output shaping
@@ -222,8 +224,9 @@ all management endpoints operate on creator `1`.
 | --- | --- | --- | --- |
 | `NEXT_PUBLIC_API_URL` | `frontend/.env.local` | `http://127.0.0.1:8000` in dev | Public FastAPI base URL for local development; leave unset on Vercel |
 | `BACKEND_URL` | Vercel frontend service | Injected by binding | Internal backend base URL used only by Next.js server functions |
-| `DATABASE_URL` | backend shell | `sqlite:///backend/data/app.db` | Override the SQLite location (tests use a separate file) |
-| `DATA_DIR` | backend shell | `backend/data` (`/tmp/formstudio` on Vercel) | Writable folder for SQLite and uploads |
+| `DATABASE_URL` | backend environment | `sqlite:///backend/data/app.db` | Shared Postgres URL for durable, multi-instance data; accepts `postgres://` and `postgresql://` |
+| `POSTGRES_URL` | Vercel project | unset | Vercel Postgres' automatic connection variable; used when `DATABASE_URL` is unset |
+| `DATA_DIR` | backend shell | `backend/data` (`/tmp/formstudio` on Vercel) | Writable folder for the local SQLite file and legacy uploads |
 | `CORS_ORIGINS` | backend shell | `*` | Comma-separated allowed browser origins |
 
 ## Architecture overview
@@ -235,8 +238,8 @@ flowchart LR
     Next -->|server-side fetch via BACKEND_URL| API[FastAPI]
     Creator -->|client fetch to /api| API
     Respondent -->|client fetch to /api| API
-    API --> DB[(SQLite app.db)]
-    API --> Files[(uploads folder)]
+    API --> DB[(SQLite locally<br/>Postgres on Vercel)]
+    API --> Files[(uploaded file bytes<br/>stored in the database)]
 ```
 
 On Vercel the browser calls same-origin `/api/*` and `/uploads/*` paths. Vercel
@@ -258,7 +261,7 @@ diagrams, component map, and validation algorithm.
 
 ## Database schema
 
-Six tables, with foreign keys enforced via SQLite `PRAGMA foreign_keys=ON`:
+Seven tables. SQLite gets `PRAGMA foreign_keys=ON` on every connection; Postgres enforces its foreign keys natively:
 
 | Table | Key fields | Relationships |
 | --- | --- | --- |
@@ -268,6 +271,7 @@ Six tables, with foreign keys enforced via SQLite `PRAGMA foreign_keys=ON`:
 | `logic_jumps` | `id`, `question_id`, `value`, `target_question_id` | belongs to question; `target_question_id = NULL` means end form |
 | `responses` | `id`, `form_id`, `public_id` UUID, `status`, `started_at`, `submitted_at` | belongs to form; 1 → many answers |
 | `answers` | `id`, `response_id`, `question_id`, `value`, `updated_at` | unique per response + question |
+| `stored_files` | `id`, `name`, `original_name`, `content_type`, `size`, `data` | uploaded file bytes, shared across instances |
 
 Indexes cover foreign keys, form status, response status, question position, and
 the public slug/`public_id`. Deleting a form cascades to its questions,
@@ -348,10 +352,14 @@ backend service.
    `frontend` as Next.js.
 4. Leave `NEXT_PUBLIC_API_URL` unset. It is only for local development; setting
    it would bypass the same-origin `/api` routing.
-5. Deploy, then check `/`, `/f/customer-feedback`, `/forms/1/results`,
-   `/api/health`, and `/api/docs`.
-6. Replace the hosted-demo line at the top of this README with the deployment
-   URL.
+5. Add a Postgres database from the project's **Storage** tab (Vercel Postgres,
+   Neon, or Supabase all work). Vercel Postgres injects `POSTGRES_URL`
+   automatically; for other providers add `DATABASE_URL` to the project
+   environment. This is required for forms to survive across function
+   instances.
+6. Deploy, then check `/`, `/f/customer-feedback`, `/forms/1/results`,
+   `/api/health`, and `/api/docs`. `/api/health` should report
+   `"database":"postgresql"`.
 
 The checked-in `vercel.json` is:
 
@@ -400,15 +408,15 @@ the binding.
 
 ### Durable data note
 
-Vercel Functions can only write to `/tmp`. The backend detects `VERCEL` and puts
-its SQLite file and uploads in `/tmp/formstudio`, so the deployment starts and
-seeds itself. That data is **per function instance and temporary**: it can reset
-on a cold start or redeploy, and separate instances do not share it.
+Vercel Functions can only write to `/tmp`, and separate instances do not share
+it. Set `DATABASE_URL` (or let Vercel Postgres provide `POSTGRES_URL`) so every
+instance reads and writes the same Postgres database. Uploaded files are stored
+as bytes in that database too, so download links keep working across instances.
 
-For a demo with durable data, deploy the backend to a host with a persistent
-disk (Render, Railway, Fly.io, or a small VM) and set `NEXT_PUBLIC_API_URL` on
-Vercel to that backend origin plus `CORS_ORIGINS` on the backend. A managed
-database and object storage are the next step for multi-instance production.
+Without a database URL, the backend falls back to `/tmp/formstudio/app.db`. The
+app still boots and seeds itself, but forms created on one instance may return
+`Form not found` when a later request lands on another instance. This fallback
+is intended for local development only.
 
 ## Assumptions and limitations
 
@@ -416,18 +424,17 @@ database and object storage are the next step for multi-instance production.
   creator routes use creator `1`. Public respondent routes require no account.
 - **Slugs are cosmetic.** Public uniqueness comes from the form slug; anyone with
   the link can fill a published form. Re-publishing keeps the same slug.
-- **SQLite is intentional.** It keeps the project zero-setup and easy to review.
-  Vercel runs the database in `/tmp`, so the deployed demo is temporary; use a
-  persistent disk or a managed database for durable multi-instance data.
+- **SQLite is the zero-setup default.** Locally it keeps the project easy to
+  review. On Vercel, configure Postgres; otherwise the `/tmp` fallback is
+  per-instance and temporary.
 - **Logic jumps are value-based.** They support multiple-choice, dropdown, and
   yes/no values; rules target a question or the end of the form. The backend
   follows the reachable path for required validation.
 - **Partial responses are real rows.** They start when the respondent presses
   Start and count toward the completion rate, which is why seeded starting
   counts include abandoned sessions.
-- **File uploads** are stored in the writable data folder and served by FastAPI
-  from `/uploads`; they are not scanned, CDN-backed, or shared across Vercel
-  function instances.
+- **File uploads** are capped at 4 MB and stored as bytes in the database, then
+  served by FastAPI from `/uploads`; they are not scanned or CDN-backed.
 - **Placeholders** for templates, integrations, team collaboration, and payments
   are intentionally UI-only.
 - Typeform is a trademark of Typeform S.L. This project is an educational clone

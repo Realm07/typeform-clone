@@ -10,7 +10,7 @@ copy of the README; it is the project log.
 
 | Area | State |
 | --- | --- |
-| Backend API + SQLite schema | Done |
+| Backend API + SQLite/Postgres schema | Done |
 | Seed data | Done |
 | Dashboard / form CRUD | Done |
 | Builder + drag reorder + live preview | Done |
@@ -20,9 +20,9 @@ copy of the README; it is the project log.
 | Results summary + response detail | Done |
 | Partial responses + completion rate | Done |
 | CSV export | Done |
-| File uploads | Done |
+| File uploads (database-backed) | Done |
 | Respondent motion + transitions | Done |
-| Backend tests | 19 passing |
+| Backend tests | 22 passing |
 | Frontend production build | Passing |
 | Mobile layout verification | Done at 390/820/1440 px |
 | README / architecture / API docs | Done |
@@ -210,6 +210,24 @@ copy of the README; it is the project log.
   slug, and showed the thank-you screen. Temporary verification forms and
   responses were deleted afterward.
 
+### 11. Shared storage for forms and uploads — done
+
+- Reproduced the live `Form not found` error: a created form existed only on
+  the Vercel instance that handled the POST, while the builder page and save
+  requests landed on other instances with separate `/tmp` SQLite files.
+- Added Postgres support through `DATABASE_URL`, with Vercel Postgres'
+  `POSTGRES_URL` as a fallback. Provider URLs are normalized to the psycopg 3
+  driver; SQLite remains the zero-setup local default.
+- Made schema creation and demo seeding safe when two cold instances start
+  against the same empty database at once.
+- Moved uploaded file bytes into a `stored_files` table, so `/uploads/{name}`
+  resolves on any instance. The 4 MB limit and extension checks are unchanged.
+- Added `/api/health` database reporting and a Postgres DDL compilation test.
+- Verified locally: form create/edit saves, upload-and-serve, and uploaded files
+  surviving a backend restart.
+- The hosted deployment needs one environment step: connect a Postgres database
+  in Vercel or set `DATABASE_URL`, then redeploy.
+
 ## Decisions log
 
 | Decision | Why |
@@ -224,13 +242,14 @@ copy of the README; it is the project log.
 | Backend-owned validation | Client validation is convenience only; crafted requests cannot cheat |
 | No client data library | Fewer dependencies, smaller bundle, explicit code |
 | Per-form theme stored on `forms` | One theme per form is all the brief needs |
-| Local file storage | Avoids cloud credentials and keeps demo self-contained |
+| Uploads stored in the database | No object-storage credentials; links work across serverless instances at the 4 MB cap |
 | `force-dynamic` data pages | Data changes with every save; caching would show stale forms |
 | `React.cache()` rather than HTTP cache | Deduplicates within one request without stale cross-request data |
 | Vercel service binding for server calls | Keeps the backend internal and avoids hardcoded hostnames |
 | Same-origin `/api` for browser calls | No CORS or public backend URL; matches the Vercel rewrites |
 | `/tmp` data folder on Vercel | The deployment filesystem is read-only; this keeps the demo bootable |
-| Stateless completion fallback | Function instances do not share `/tmp`, so a submission must not depend on the instance that started it |
+| Postgres via `DATABASE_URL` | Serverless instances must share one durable database for forms and edits to exist everywhere |
+| Stateless completion fallback | Still protects the SQLite `/tmp` fallback when a submission lands on an instance that never saw the start request |
 
 ## Verification log
 
@@ -239,7 +258,7 @@ copy of the README; it is the project log.
 ```text
 cd backend
 .\.venv\Scripts\python -m pytest -q
-19 passed, 1 warning in 2.56s
+22 passed, 1 warning in 1.73s
 ```
 
 Covered by tests:
@@ -257,7 +276,8 @@ Covered by tests:
 - stateless completion by slug after the original session is lost
 - summary counts, completion rate, choice counts, rating average
 - response detail and CSV export
-- upload rejection and acceptance
+- upload rejection, database storage, and serving
+- Postgres URL normalization and DDL compilation
 
 Test database: `backend/tests/test_app.db` via `DATABASE_URL`; the demo database
 is never touched.
@@ -336,7 +356,7 @@ Smoke-tested routes while both servers ran:
 - `/forms/1/results`
 - `/forms/1/results/1`
 - `/settings`, `/templates`, `/integrations`
-- `/api/health` → `{"status":"ok"}`
+- `/api/health` → `{"status":"ok","database":"sqlite"}`
 
 ## Repository history
 
@@ -366,19 +386,19 @@ Prevent partial-answer saves from racing completion
 Make response completion resilient to lost sessions
 Improve keyboard access and interaction polish
 Polish mobile builder navigation and filter semantics
+Use a shared database and database-backed uploads
 ```
 
 ## Known limitations
 
-- **Vercel SQLite is temporary.** Functions write to `/tmp/formstudio`, so data
-  can reset on a cold start or redeploy and is not shared across instances. The
-  hosted demo therefore uses a stateless completion fallback: a respondent can
-  still submit after the instance that started the response is gone. Use a
-  persistent disk or a managed database for durable data.
+- **Vercel needs a shared database.** Set `DATABASE_URL` (or connect Vercel
+  Postgres so `POSTGRES_URL` is injected) before testing form edits on the
+  hosted demo. Without it, the SQLite fallback stays in per-instance `/tmp` and
+  forms can return `Form not found` when a later request hits another instance.
 - **No auth or team accounts.** Anyone with the app URL reaches the creator
   dashboard (single creator). Public forms still need no login.
-- **Uploads are unscanned local files.** Extension + size checks only; they are
-  also temporary on Vercel.
+- **Uploads are unscanned database rows.** Extension + size checks only; use
+  object storage if the app grows beyond the 4 MB demo cap.
 - **Jumps use one rule per answer value.** No compound conditions, AND/OR groups,
   or question piping.
 - **Partial responses save on advance**, not on every keystroke, to avoid write
@@ -388,9 +408,10 @@ Polish mobile builder navigation and filter semantics
 
 ## If I continued
 
-1. Confirm the live deployment after each push, including a cold-start
-   submission through the stateless completion path.
-2. Add a managed database and object storage so the Vercel demo persists data.
+1. Connect Postgres to the Vercel project, redeploy, and confirm
+   `/api/health` reports `"database":"postgresql"`, then retest create/edit
+   across several requests.
+2. Move uploads to object storage if files larger than 4 MB are needed.
 3. Add screenshots of dark mode and the logic panel to the README.
 4. Add authentication and true multi-creator ownership.
 5. Add compound logic rules and hidden fields.

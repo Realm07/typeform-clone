@@ -3,9 +3,11 @@
 Seed only runs when the creators table is empty.
 """
 
+import time
 from datetime import timedelta
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from .database import SessionLocal
 from .models import (
@@ -27,6 +29,17 @@ def seed_if_empty():
         try:
             seed_demo_data(db)
             db.commit()
+        except IntegrityError:
+            # Two function instances can boot against a fresh shared database
+            # at the same time. One wins the unique creator email; the other
+            # should treat that as a normal "already seeded" outcome. Give the
+            # winner a moment to commit before deciding it was a real error.
+            db.rollback()
+            for _ in range(5):
+                if db.scalar(select(Creator.id).limit(1)) is not None:
+                    return
+                time.sleep(0.2)
+            raise
         except Exception:
             db.rollback()
             raise

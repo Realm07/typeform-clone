@@ -4,7 +4,10 @@ from .helpers import add_question
 
 
 def test_health_and_seed_data(client):
-    assert client.get("/api/health").json() == {"status": "ok"}
+    assert client.get("/api/health").json() == {
+        "status": "ok",
+        "database": "sqlite",
+    }
 
     forms = client.get("/api/forms").json()
     titles = {form["title"] for form in forms}

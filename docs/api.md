@@ -310,7 +310,8 @@ Success:
 ### `POST /api/public/forms/{slug}/responses/complete`
 
 Stateless completion fallback for deployments where function instances do not
-share a database. Vercel Functions keep SQLite in per-instance `/tmp`, so a
+share a database. With `DATABASE_URL` set, every instance sees the same response
+and this route is not needed. It protects the SQLite `/tmp` fallback, where a
 submission can land on an instance that never saw the start request and no
 longer knows the original `public_id`.
 
@@ -429,10 +430,10 @@ Multipart form upload with a single field named `file`.
 
 - Max size: 4 MB (`413`), chosen to stay under Vercel's request body limit
 - Extensions: `.png .jpg .jpeg .gif .webp .pdf .doc .docx .xls .xlsx .csv .txt .zip`
-- Stored with a random prefix and a sanitized name under the writable data
-  folder (`backend/data/uploads` locally, `/tmp/formstudio/uploads` on Vercel)
+- Stored as bytes in the `stored_files` table with a random prefix and a
+  sanitized name, so any backend instance can serve it
 - Served by FastAPI from `/uploads/{stored_name}` (a normal route, not a
-  build-time static mount)
+  build-time static mount) with a long-lived immutable cache header
 
 ```json
 {

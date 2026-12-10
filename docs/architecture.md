@@ -8,7 +8,8 @@ and completing a response through a logic jump.
 
 - Recreate the Typeform experience: focused builder, live preview, and a
   full-screen one-question-at-a-time respondent flow.
-- Keep the stack simple: Next.js + TypeScript, FastAPI + Python, SQLite.
+- Keep the stack simple: Next.js + TypeScript, FastAPI + Python, SQLite for
+  local development, and Postgres when a shared database is configured.
 - Separate presentation, API, validation, and persistence so each file stays
   small enough to read and explain.
 - Persist everything, including partially completed responses.
@@ -35,8 +36,8 @@ flowchart LR
         Stats[Summary builder]
     end
 
-    DB[(SQLite<br/>data/app.db or /tmp on Vercel)]
-    Disk[(Uploaded files<br/>data/uploads or /tmp on Vercel)]
+    DB[(SQLite locally<br/>Postgres on Vercel)]
+    Files[(stored_files<br/>upload bytes)]
 
     Creator --> Server
     Creator --> Client
@@ -49,7 +50,7 @@ flowchart LR
     Validation --> DB
     Stats --> DB
     Routers --> DB
-    Routers --> Disk
+    Routers --> Files
 ```
 
 There are two distinct clients in one Next.js app:
@@ -69,7 +70,7 @@ sequenceDiagram
     participant N as Next.js server
     participant B as Browser (React)
     participant A as FastAPI
-    participant D as SQLite
+    participant D as Database
 
     C->>N: GET /forms/1
     N->>A: GET /api/forms/1
@@ -97,7 +98,7 @@ sequenceDiagram
     participant P as /f/[slug] page
     participant F as FormFiller
     participant A as FastAPI
-    participant D as SQLite
+    participant D as Database
 
     R->>P: open public link
     P->>A: GET /api/public/forms/{slug}
@@ -131,9 +132,10 @@ UUID instead of the numeric response id, so a respondent cannot enumerate other
 people's responses. Abandoned sessions remain `partial` and feed the completion
 rate.
 
-On Vercel, function instances do not share `/tmp`, so the instance handling the
-final request can be missing the response row. When the normal completion
-returns `404`, the frontend retries
+With Postgres configured, every instance sees the same response row and this
+fallback is not needed. It still protects deployments that run on the SQLite
+`/tmp` fallback, where function instances do not share data. When the normal
+completion returns `404`, the frontend retries
 `POST /api/public/forms/{slug}/responses/complete` with the full answer set. The
 server validates it and records the completed response on whichever instance
 receives the retry. That fallback favors a successful submission over perfect
@@ -324,6 +326,15 @@ erDiagram
         text value
         datetime updated_at
     }
+    STORED_FILES {
+        int id PK
+        string name UK
+        string original_name
+        string content_type
+        int size
+        blob data
+        datetime created_at
+    }
 ```
 
 Constraints that matter:
@@ -461,7 +472,7 @@ shows a saving/saved/error indicator.
 | Module | Responsibility |
 | --- | --- |
 | `main.py` | App setup, lifespan (create tables + seed), CORS, upload serving, health |
-| `database.py` | Engine, session factory, SQLite FK pragma, dependency |
+| `database.py` | Engine, SQLite/Postgres URL selection, session factory, dependency |
 | `models.py` | Six SQLAlchemy tables and relationships |
 | `schemas.py` | Pydantic request validation, enums, field limits |
 | `serializers.py` | JSON output, consistent timestamps, summaries |
@@ -531,7 +542,8 @@ flowchart LR
     V -->|rewrite /api and /uploads| B[backend service<br/>FastAPI]
     V -->|rewrite other paths| F[frontend service<br/>Next.js]
     F -->|BACKEND_URL binding<br/>server-side fetch| B
-    B --> S[(SQLite + uploads<br/>/tmp on Vercel)]
+    B --> S[(Postgres<br/>shared by instances)]
+    B --> FILES[(stored_files<br/>upload bytes)]
 ```
 
 - `vercel.json` declares two services and three ordered rewrites. The backend is
@@ -541,26 +553,29 @@ flowchart LR
   Next.js server functions read `BACKEND_URL`; browser code uses same-origin
   paths.
 - Locally the frontend uses `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000` and the
-  backend uses `backend/data`.
-- Vercel allows writes only in `/tmp`, so `database.py` switches the data folder
-  when `VERCEL` is set. That makes the demo run, but the data is not durable or
-  shared between function instances.
-- For durable data, deploy the backend on a host with a persistent disk, set
-  `NEXT_PUBLIC_API_URL` to its public origin, and set `CORS_ORIGINS`; or replace
-  SQLite with Postgres and uploads with object storage.
+  backend uses `backend/data/app.db`.
+- Set `DATABASE_URL` to a Postgres URL (or connect Vercel Postgres so
+  `POSTGRES_URL` is injected). `database.py` normalizes provider URLs to the
+  psycopg 3 driver and uses `pool_pre_ping` so frozen serverless connections are
+  replaced.
+- Uploaded file bytes live in `stored_files`, so `/uploads/{name}` works on any
+  instance. The 4 MB limit is enforced before the row is written.
+- Without a database URL, Vercel falls back to `/tmp/formstudio/app.db`. That
+  keeps the deployment bootable, but form creation and editing can 404 across
+  instances; it is a local-development fallback, not a durable deployment.
 
 ## 12. Tradeoffs and possible extensions
 
 | Decision | Tradeoff |
 | --- | --- |
-| SQLite | Zero setup, but single-writer and not shared across instances |
+| SQLite/Postgres switch | Zero setup locally; production needs one `DATABASE_URL` to share data |
 | No auth | Matches the brief's simplification; creator routes are not protected |
 | Value-based jumps | Simple, explainable rules; no compound conditions or AND/OR groups |
-| Local uploads | No S3 credentials required; storage tied to the backend disk |
+| Uploads in the database | No object-storage credentials required; fine at 4 MB, not for large media |
 | Plain CSS | Fast and dependency-free; no design system package |
 | Numeric response ids in creator URLs | Fine behind a single creator, but should become slugs/UUIDs with real auth |
 | `React.cache` request memoization | Removes duplicate loads per request; it is not a cross-request cache |
 
-Natural next steps: real authentication and ownership, Postgres/object storage,
-more logic operators, question piping, hidden fields, webhooks, and a proper CSV
-import/export round trip.
+Natural next steps: real authentication and ownership, object storage for large
+uploads, more logic operators, question piping, hidden fields, webhooks, and a
+proper CSV import/export round trip.

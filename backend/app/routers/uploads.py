@@ -3,15 +3,14 @@
 import re
 import uuid
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi import status as http_status
+from sqlalchemy.orm import Session
 
-from ..database import DATA_DIR
+from ..database import get_db
+from ..models import StoredFile
 
 router = APIRouter(prefix="/public", tags=["uploads"])
-
-UPLOAD_DIR = DATA_DIR / "uploads"
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 MAX_FILE_BYTES = 4 * 1024 * 1024  # 4 MB, under Vercel's request body limit
 ALLOWED_EXTENSIONS = {
@@ -32,8 +31,12 @@ ALLOWED_EXTENSIONS = {
 
 
 @router.post("/uploads", status_code=201)
-async def upload_file(file: UploadFile = File(...)):
+async def upload_file(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
     original_name = file.filename or "file"
+    content_type = file.content_type or "application/octet-stream"
     dot_index = original_name.rfind(".")
     extension = original_name[dot_index:].lower() if dot_index != -1 else ""
 
@@ -59,8 +62,16 @@ async def upload_file(file: UploadFile = File(...)):
     safe_name = safe_name or "file"
     stored_name = f"{uuid.uuid4().hex[:10]}-{safe_name}{extension}"
 
-    file_path = UPLOAD_DIR / stored_name
-    file_path.write_bytes(contents)
+    db.add(
+        StoredFile(
+            name=stored_name,
+            original_name=original_name,
+            content_type=content_type,
+            size=len(contents),
+            data=contents,
+        )
+    )
+    db.commit()
 
     return {
         "url": f"/uploads/{stored_name}",
