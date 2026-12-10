@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/shared/Icon";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { pluralize, timeAgo } from "@/lib/format";
@@ -31,7 +31,76 @@ export function FormCard({
   onTogglePublish,
 }: FormCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const previewTitle = form.preview_questions[0] || "Let's get started";
+
+  useEffect(() => {
+    if (busy && menuOpen) {
+      setMenuOpen(false);
+    }
+  }, [busy, menuOpen]);
+
+  useEffect(() => {
+    if (!menuOpen) {
+      return;
+    }
+
+    const focusTimer = window.setTimeout(() => {
+      menuRef.current
+        ?.querySelector<HTMLButtonElement>('[role="menuitem"]')
+        ?.focus();
+    }, 0);
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+        return;
+      }
+
+      if (
+        event.key !== "ArrowDown" &&
+        event.key !== "ArrowUp" &&
+        event.key !== "Home" &&
+        event.key !== "End"
+      ) {
+        return;
+      }
+
+      const items = Array.from(
+        menuRef.current?.querySelectorAll<HTMLButtonElement>(
+          '[role="menuitem"]:not([disabled])',
+        ) || [],
+      );
+      if (items.length === 0) return;
+
+      event.preventDefault();
+      const currentIndex = items.indexOf(
+        document.activeElement as HTMLButtonElement,
+      );
+      let nextIndex = 0;
+      if (event.key === "ArrowDown") {
+        nextIndex =
+          currentIndex === -1 ? 0 : (currentIndex + 1) % items.length;
+      } else if (event.key === "ArrowUp") {
+        nextIndex =
+          currentIndex === -1
+            ? items.length - 1
+            : (currentIndex - 1 + items.length) % items.length;
+      } else if (event.key === "End") {
+        nextIndex = items.length - 1;
+      }
+      items[nextIndex]?.focus();
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [menuOpen]);
 
   function choose(action: () => void) {
     setMenuOpen(false);
@@ -73,8 +142,21 @@ export function FormCard({
             {form.title}
           </button>
 
-          <div className="card-menu-wrapper">
+          <div
+            className="card-menu-wrapper"
+            onBlur={(event) => {
+              if (
+                menuOpen &&
+                !event.currentTarget.contains(
+                  event.relatedTarget as Node | null,
+                )
+              ) {
+                setMenuOpen(false);
+              }
+            }}
+          >
             <button
+              ref={menuButtonRef}
               type="button"
               className={
                 menuOpen
@@ -84,6 +166,7 @@ export function FormCard({
               aria-label={`Actions for ${form.title}`}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
+              disabled={busy}
               onClick={() => setMenuOpen((open) => !open)}
             >
               {busy ? (
@@ -102,7 +185,7 @@ export function FormCard({
                   aria-hidden="true"
                   onClick={() => setMenuOpen(false)}
                 />
-                <div className="card-menu" role="menu">
+                <div className="card-menu" role="menu" ref={menuRef}>
                   <button
                     type="button"
                     role="menuitem"
@@ -193,6 +276,12 @@ export function FormCard({
             {form.response_count}{" "}
             {pluralize(form.response_count, "response")}
           </span>
+          {form.partial_count > 0 ? (
+            <>
+              <span className="meta-separator">·</span>
+              <span>{form.partial_count} partial</span>
+            </>
+          ) : null}
           <span className="meta-separator">·</span>
           <span>Edited {timeAgo(form.updated_at)}</span>
         </div>

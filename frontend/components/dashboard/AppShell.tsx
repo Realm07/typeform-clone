@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/shared/Icon";
 import { Logo } from "@/components/shared/Logo";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
@@ -34,6 +34,8 @@ export function AppShell({
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const { showToast } = useToast();
+  const sidebarRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -43,17 +45,56 @@ export function AppShell({
     if (!menuOpen) {
       return;
     }
+    const previouslyFocused = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    function closeOnEscape(event: KeyboardEvent) {
+
+    const focusTimer = window.setTimeout(() => {
+      sidebarRef.current
+        ?.querySelector<HTMLElement>(".sidebar-close")
+        ?.focus();
+    }, 0);
+
+    function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setMenuOpen(false);
+        return;
+      }
+
+      if (event.key !== "Tab" || !sidebarRef.current) {
+        return;
+      }
+
+      const focusable = Array.from(
+        sidebarRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.getClientRects().length > 0);
+      if (focusable.length === 0) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+
+      if (event.shiftKey) {
+        if (active === first || !sidebarRef.current.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !sidebarRef.current.contains(active)) {
+        event.preventDefault();
+        first.focus();
       }
     }
-    window.addEventListener("keydown", closeOnEscape);
+
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
+      window.clearTimeout(focusTimer);
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("keydown", handleKeyDown);
+      if (previouslyFocused && document.contains(previouslyFocused)) {
+        previouslyFocused.focus();
+      }
     };
   }, [menuOpen]);
 
@@ -65,7 +106,11 @@ export function AppShell({
         Skip to content
       </a>
 
-      <aside className={menuOpen ? "sidebar sidebar-open" : "sidebar"}>
+      <aside
+        ref={sidebarRef}
+        id="app-sidebar"
+        className={menuOpen ? "sidebar sidebar-open" : "sidebar"}
+      >
         <div className="sidebar-top">
           <div className="sidebar-logo-row">
             <Link href="/" className="sidebar-logo" aria-label="typeform home">
@@ -164,10 +209,13 @@ export function AppShell({
       <div className="app-content">
         <header className="mobile-topbar">
           <button
+            ref={menuButtonRef}
             type="button"
             className="icon-button"
             onClick={() => setMenuOpen(true)}
             aria-label="Open navigation"
+            aria-expanded={menuOpen}
+            aria-controls="app-sidebar"
           >
             <Icon name="menu" size={22} />
           </button>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/shared/Icon";
 import { Logo } from "@/components/shared/Logo";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -32,6 +32,27 @@ export function ResultsClient({
 }: ResultsClientProps) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [shareOpen, setShareOpen] = useState(false);
+
+  useEffect(() => {
+    function syncTabFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      setTab(params.get("tab") === "responses" ? "responses" : "summary");
+    }
+
+    window.addEventListener("popstate", syncTabFromUrl);
+    return () => window.removeEventListener("popstate", syncTabFromUrl);
+  }, []);
+
+  function changeTab(next: Tab) {
+    setTab(next);
+    const url = new URL(window.location.href);
+    if (next === "responses") {
+      url.searchParams.set("tab", "responses");
+    } else {
+      url.searchParams.delete("tab");
+    }
+    window.history.replaceState(null, "", url);
+  }
 
   const responseWord = useMemo(
     () => (summary.started_responses === 1 ? "response" : "responses"),
@@ -89,7 +110,7 @@ export function ResultsClient({
                   ? "results-tab results-tab-active"
                   : "results-tab"
               }
-              onClick={() => setTab("summary")}
+              onClick={() => changeTab("summary")}
               aria-current={tab === "summary" ? "page" : undefined}
             >
               Summary
@@ -101,7 +122,7 @@ export function ResultsClient({
                   ? "results-tab results-tab-active"
                   : "results-tab"
               }
-              onClick={() => setTab("responses")}
+              onClick={() => changeTab("responses")}
               aria-current={tab === "responses" ? "page" : undefined}
             >
               Responses

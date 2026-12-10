@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/shared/Icon";
 import {
   QUESTION_TYPES,
@@ -28,6 +28,71 @@ export function BuilderOutline({
   const [menuOpen, setMenuOpen] = useState(false);
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [dragOverId, setDragOverId] = useState<number | null>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) {
+      return;
+    }
+
+    const focusTimer = window.setTimeout(() => {
+      footerRef.current
+        ?.querySelector<HTMLButtonElement>('[role="menuitem"]')
+        ?.focus();
+    }, 0);
+
+    function menuItems(): HTMLButtonElement[] {
+      return Array.from(
+        footerRef.current?.querySelectorAll<HTMLButtonElement>(
+          '[role="menuitem"]:not([disabled])',
+        ) || [],
+      );
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMenuOpen(false);
+        addButtonRef.current?.focus();
+        return;
+      }
+
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+        return;
+      }
+
+      const items = menuItems();
+      if (items.length === 0) return;
+      event.preventDefault();
+      const currentIndex = items.indexOf(
+        document.activeElement as HTMLButtonElement,
+      );
+      const delta = event.key === "ArrowDown" ? 1 : -1;
+      const nextIndex =
+        currentIndex === -1
+          ? 0
+          : (currentIndex + delta + items.length) % items.length;
+      items[nextIndex]?.focus();
+    }
+
+    function handlePointerDown(event: PointerEvent) {
+      if (
+        footerRef.current &&
+        !footerRef.current.contains(event.target as Node)
+      ) {
+        setMenuOpen(false);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [menuOpen]);
 
   function handleDrop(targetId: number) {
     if (draggingId !== null && draggingId !== targetId) {
@@ -157,9 +222,13 @@ export function BuilderOutline({
         </button>
       </div>
 
-      <div className="builder-outline-footer">
+      <div className="builder-outline-footer" ref={footerRef}>
         {menuOpen ? (
-          <div className="add-question-menu" role="menu" aria-label="Question types">
+          <div
+            className="add-question-menu"
+            role="menu"
+            aria-label="Question types"
+          >
             <p className="add-question-heading">Add a question</p>
             <div className="add-question-grid">
               {QUESTION_TYPES.map((typeInfo) => (
@@ -184,10 +253,12 @@ export function BuilderOutline({
           </div>
         ) : null}
         <button
+          ref={addButtonRef}
           type="button"
           className="builder-add-button"
           onClick={() => setMenuOpen((open) => !open)}
           aria-expanded={menuOpen}
+          aria-haspopup="menu"
         >
           {adding ? <span className="spinner" /> : <Icon name="plus" size={17} />}
           {adding ? "Adding…" : "Add question"}

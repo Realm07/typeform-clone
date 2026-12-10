@@ -49,6 +49,7 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
   const formPatch = useRef<FormSettingsPatch>({});
   const pendingSaves = useRef(0);
   const saveFailed = useRef(false);
+  const dirtyRef = useRef(false);
 
   useEffect(() => {
     const timers = questionTimers.current;
@@ -58,6 +59,18 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
         window.clearTimeout(formTimer.current);
       }
     };
+  }, []);
+
+  // Warn before a reload or tab close while edits are still queued or failed.
+  useEffect(() => {
+    function handleBeforeUnload(event: BeforeUnloadEvent) {
+      if (!dirtyRef.current) return;
+      event.preventDefault();
+      event.returnValue = "";
+    }
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, []);
 
   function beginSave() {
@@ -70,7 +83,15 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
     pendingSaves.current = Math.max(0, pendingSaves.current - 1);
     if (!ok) saveFailed.current = true;
     if (pendingSaves.current === 0) {
-      setSaveState(saveFailed.current ? "error" : "saved");
+      if (saveFailed.current) {
+        setSaveState("error");
+        dirtyRef.current = true;
+      } else {
+        setSaveState("saved");
+        dirtyRef.current =
+          questionPatches.current.size > 0 ||
+          Object.keys(formPatch.current).length > 0;
+      }
     }
   }
 
@@ -140,6 +161,7 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
   }
 
   function handleQuestionPatch(questionId: number, patch: QuestionPatch) {
+    dirtyRef.current = true;
     setForm((current) => ({
       ...current,
       questions: current.questions.map((question) =>
@@ -182,6 +204,7 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
   }
 
   function handleFormPatch(patch: FormSettingsPatch) {
+    dirtyRef.current = true;
     setForm((current) => applyFormPatch(current, patch));
     formPatch.current = { ...formPatch.current, ...patch };
 

@@ -197,6 +197,7 @@ export function QuestionField({
     }
     if (file.size > 4 * 1024 * 1024) {
       setUploadError("Files must be 4 MB or smaller.");
+      event.target.value = "";
       return;
     }
 
@@ -269,7 +270,11 @@ export function QuestionField({
           </span>
         </label>
       )}
-      {uploadError ? <p className="fill-upload-error">{uploadError}</p> : null}
+      {uploadError ? (
+        <p className="fill-upload-error" role="alert">
+          {uploadError}
+        </p>
+      ) : null}
     </div>
   );
 }
