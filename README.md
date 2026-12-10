@@ -7,10 +7,10 @@ individual responses, partial-response tracking, and CSV export.
 
 > **Repository:** [github.com/Realm07/typeform-clone](https://github.com/Realm07/typeform-clone)
 >
-> **Hosted demo:** import the repository into Vercel as a **Services** project
-> using the included `vercel.json`, then add the deployment URL here. The
-> repository is deployment-ready; the Vercel project still needs to be created
-> from the dashboard.
+> **Hosted demo:** [typeform.shees.dev](https://typeform.shees.dev/)
+>
+> The Vercel deployment keeps SQLite in `/tmp`, so demo data can reset on a cold
+> start or redeploy. Run it locally for durable data.
 
 ![Dashboard](docs/screenshots/dashboard.png)
 

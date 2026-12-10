@@ -3,9 +3,8 @@
 A running record of what was built, why, and how it was verified. This is not a
 copy of the README; it is the project log.
 
-**Status: feature-complete locally and configured for Vercel Services. Remaining
-deliverable: create the Vercel project from the dashboard and replace the
-hosted-demo placeholder in the README.**
+**Status: feature-complete locally and live on Vercel at
+[typeform.shees.dev](https://typeform.shees.dev/).**
 
 ## At a glance
 
@@ -23,13 +22,13 @@ hosted-demo placeholder in the README.**
 | CSV export | Done |
 | File uploads | Done |
 | Respondent motion + transitions | Done |
-| Backend tests | 16 passing |
+| Backend tests | 19 passing |
 | Frontend production build | Passing |
 | Mobile layout verification | Done at 390/820/1440 px |
 | README / architecture / API docs | Done |
 | Public GitHub repository | Published |
 | Vercel Services config + binding | Done |
-| Hosted demo | Project import pending |
+| Hosted demo | Live at typeform.shees.dev |
 
 ## Milestones
 
@@ -183,6 +182,30 @@ hosted-demo placeholder in the README.**
   already completed.
 - Verified TypeScript and the production build after the motion pass.
 
+### 10. Lost-session completion and interaction polish — done
+
+- Found the live submission error: Vercel Functions use a per-instance
+  `/tmp/formstudio/app.db`, so a response started on one instance could land on
+  another instance at completion and return `Response session not found`.
+- Added `POST /api/public/forms/{slug}/responses/complete`, which records the
+  full answer set without requiring the original response row. The browser
+  retries this endpoint only when the normal completion returns `404`.
+- Treat `409 already submitted` as a successful completion, so retrying a
+  finished response does not show an error.
+- Pressing Back from the first question no longer abandons the started response;
+  pressing Start again resumes the same session instead of creating a new
+  partial.
+- Added focus trapping and focus restoration to modals, the dashboard card menu,
+  and the mobile navigation drawer. Card and add-question menus now support
+  Escape and arrow keys.
+- Results tab state is reflected in `?tab=responses`, so refresh and shared links
+  open the intended tab.
+- Added a before-unload guard while builder edits are queued or unsaved and fixed
+  file-upload errors not resetting the file input.
+- Verified 18 browser behaviors covering session reuse, completion, results URL
+  state, keyboard menus, modal/nav focus traps, mobile controls, and console
+  errors.
+
 ## Decisions log
 
 | Decision | Why |
@@ -211,7 +234,7 @@ hosted-demo placeholder in the README.**
 ```text
 cd backend
 .\.venv\Scripts\python -m pytest -q
-16 passed, 1 warning in 1.18s
+19 passed, 1 warning in 2.56s
 ```
 
 Covered by tests:
@@ -226,6 +249,7 @@ Covered by tests:
 - required question skipped by a jump is not required
 - invalid email/number/choice/rating rejection
 - duplicate submission conflict
+- stateless completion by slug after the original session is lost
 - summary counts, completion rate, choice counts, rating average
 - response detail and CSV export
 - upload rejection and acceptance
@@ -266,8 +290,21 @@ Screenshots captured with headless Chrome DevTools device emulation:
 | Public form | 1440, 390 | Welcome and question screens fit, no overflow |
 | Results summary | 1440, 390 | Stats and breakdowns stack |
 | Responses table | 1440, 390 | Filters wrap, table scrolls inside its card |
-| Response detail | 1440 | Answers readable in order |
+| Response detail | 1440, 390 | Answers readable in order; no overflow |
 | Dark mode | 1440 | Dashboard and results contrast correct |
+
+Interaction audit with headless Chrome (`18/18` checks):
+
+```text
+Back + Start reuses the response session
+Full respondent flow completes and stores one response
+Results tab writes and restores ?tab=responses
+Card menu opens, closes on Escape, and restores focus
+Modal traps Tab focus and restores focus on close
+Mobile navigation traps Tab focus and closes on Escape
+Mobile builder keeps Add question visible; no horizontal overflow
+No console or page errors
+```
 
 Respondent walkthrough (seeded Customer Feedback):
 
@@ -321,16 +358,17 @@ Record Vercel-mode verification in the build log
 Confirm final Vercel topology in the build log
 Add motion and transitions to the respondent flow
 Prevent partial-answer saves from racing completion
+Make response completion resilient to lost sessions
+Improve keyboard access and interaction polish
 ```
 
 ## Known limitations
 
-- **Hosted demo not created yet.** The repository is configured for Vercel
-  Services, but the project must be imported from the Vercel dashboard. Add the
-  URL at the top of the README once live.
 - **Vercel SQLite is temporary.** Functions write to `/tmp/formstudio`, so data
-  can reset on a cold start or redeploy and is not shared across instances. Use
-  a persistent disk or a managed database for durable data.
+  can reset on a cold start or redeploy and is not shared across instances. The
+  hosted demo therefore uses a stateless completion fallback: a respondent can
+  still submit after the instance that started the response is gone. Use a
+  persistent disk or a managed database for durable data.
 - **No auth or team accounts.** Anyone with the app URL reaches the creator
   dashboard (single creator). Public forms still need no login.
 - **Uploads are unscanned local files.** Extension + size checks only; they are
@@ -344,8 +382,8 @@ Prevent partial-answer saves from racing completion
 
 ## If I continued
 
-1. Create the Vercel project, confirm the service names/rewrites/binding, add
-   the demo URL, and verify uploads and the public flow on the deployment.
+1. Confirm the live deployment after each push, including a cold-start
+   submission through the stateless completion path.
 2. Add a managed database and object storage so the Vercel demo persists data.
 3. Add screenshots of dark mode and the logic panel to the README.
 4. Add authentication and true multi-creator ownership.
