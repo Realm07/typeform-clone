@@ -56,13 +56,12 @@ export function ResponsesPanel({ form, responses }: ResponsesPanelProps) {
   return (
     <div className="responses">
       <div className="responses-toolbar">
-        <div className="filter-tabs" role="tablist" aria-label="Filter responses">
+        <div className="filter-tabs" role="group" aria-label="Filter responses">
           {FILTERS.map((item) => (
             <button
               key={item.key}
               type="button"
-              role="tab"
-              aria-selected={filter === item.key}
+              aria-pressed={filter === item.key}
               className={
                 filter === item.key
                   ? "filter-tab filter-tab-active"

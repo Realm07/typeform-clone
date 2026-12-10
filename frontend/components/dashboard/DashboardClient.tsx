@@ -221,13 +221,12 @@ export function DashboardClient({
       </header>
 
       <div className="dashboard-toolbar">
-        <div className="filter-tabs" role="tablist" aria-label="Filter forms">
+        <div className="filter-tabs" role="group" aria-label="Filter forms">
           {FILTERS.map((item) => (
             <button
               key={item.key}
               type="button"
-              role="tab"
-              aria-selected={filter === item.key}
+              aria-pressed={filter === item.key}
               className={
                 filter === item.key
                   ? "filter-tab filter-tab-active"

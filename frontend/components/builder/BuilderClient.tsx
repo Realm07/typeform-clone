@@ -42,6 +42,7 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
   const [deleteTarget, setDeleteTarget] = useState<Question | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>("saved");
+  const firstSelection = useRef(true);
 
   const questionTimers = useRef(new Map<number, number>());
   const questionPatches = useRef(new Map<number, QuestionPatch>());
@@ -72,6 +73,21 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, []);
+
+  // On narrow screens the outline sits above the canvas, so choosing a section
+  // should bring its editor into view instead of leaving it below the fold.
+  useEffect(() => {
+    if (firstSelection.current) {
+      firstSelection.current = false;
+      return;
+    }
+    if (!window.matchMedia("(max-width: 1020px)").matches) {
+      return;
+    }
+    document
+      .querySelector(".builder-canvas")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [selected]);
 
   function beginSave() {
     pendingSaves.current += 1;
