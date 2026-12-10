@@ -230,6 +230,7 @@ copy of the README; it is the project log.
 | Vercel service binding for server calls | Keeps the backend internal and avoids hardcoded hostnames |
 | Same-origin `/api` for browser calls | No CORS or public backend URL; matches the Vercel rewrites |
 | `/tmp` data folder on Vercel | The deployment filesystem is read-only; this keeps the demo bootable |
+| Stateless completion fallback | Function instances do not share `/tmp`, so a submission must not depend on the instance that started it |
 
 ## Verification log
 

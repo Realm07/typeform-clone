@@ -131,6 +131,14 @@ UUID instead of the numeric response id, so a respondent cannot enumerate other
 people's responses. Abandoned sessions remain `partial` and feed the completion
 rate.
 
+On Vercel, function instances do not share `/tmp`, so the instance handling the
+final request can be missing the response row. When the normal completion
+returns `404`, the frontend retries
+`POST /api/public/forms/{slug}/responses/complete` with the full answer set. The
+server validates it and records the completed response on whichever instance
+receives the retry. That fallback favors a successful submission over perfect
+deduplication; a retry after a network timeout can create a second response.
+
 ### Logic path and required validation
 
 The client and server both follow jumps, but only the server is authoritative.

@@ -307,6 +307,19 @@ Success:
 }
 ```
 
+### `POST /api/public/forms/{slug}/responses/complete`
+
+Stateless completion fallback for deployments where function instances do not
+share a database. Vercel Functions keep SQLite in per-instance `/tmp`, so a
+submission can land on an instance that never saw the start request and no
+longer knows the original `public_id`.
+
+The frontend calls this route only after the normal completion returns `404`. It
+sends the same full answer set. The server looks up the published form by slug,
+applies the same validation, creates a completed response, and returns the same
+payload. Responses created this way have `started_at = submitted_at`, since the
+original start time is unavailable.
+
 ## Results
 
 These routes are creator-facing; only forms owned by creator `1` are accessible.
