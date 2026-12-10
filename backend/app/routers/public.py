@@ -34,6 +34,50 @@ def _store_answers(db: Session, response: Response, values: dict[int, str]) -> N
             existing.value = value
 
 
+def _validate_completion(form: Form, values: dict[int, str]) -> None:
+    """Validate the submitted answer set against the form's logic path."""
+    question_by_id = {question.id: question for question in form.questions}
+
+    for question_id, value in values.items():
+        question = question_by_id.get(question_id)
+        if question is None:
+            continue
+        error = validate_value(question, value, enforce_required=True)
+        if error:
+            raise HTTPException(
+                status_code=422,
+                detail={"message": error, "question_id": question.id},
+            )
+
+    error = first_validation_error(form.questions, values)
+    if error is not None:
+        question, message = error
+        raise HTTPException(
+            status_code=422,
+            detail={"message": message, "question_id": question.id},
+        )
+
+
+def _write_completed_answers(
+    db: Session,
+    response: Response,
+    form: Form,
+    values: dict[int, str],
+) -> None:
+    """Replace partial answers with the final, cleaned answer set."""
+    db.execute(delete(Answer).where(Answer.response_id == response.id))
+    for question in form.questions:
+        value = values.get(question.id)
+        if value:
+            db.add(
+                Answer(
+                    response_id=response.id,
+                    question_id=question.id,
+                    value=value,
+                )
+            )
+
+
 @router.get("/forms/{slug}")
 def get_published_form(slug: str, db: Session = Depends(get_db)):
     form = db.scalar(
@@ -153,40 +197,11 @@ def complete_response(
             detail="This typeform is no longer accepting responses.",
         )
 
-    question_by_id = {question.id: question for question in response.form.questions}
+    form = response.form
     values = normalize_answers(payload.answers)
+    _validate_completion(form, values)
 
-    for question_id, value in values.items():
-        question = question_by_id.get(question_id)
-        if question is None:
-            continue
-        error = validate_value(question, value, enforce_required=True)
-        if error:
-            raise HTTPException(
-                status_code=422,
-                detail={"message": error, "question_id": question.id},
-            )
-
-    error = first_validation_error(response.form.questions, values)
-    if error is not None:
-        question, message = error
-        raise HTTPException(
-            status_code=422,
-            detail={"message": message, "question_id": question.id},
-        )
-
-    # Replace partial answers with the final, cleaned answer set.
-    db.execute(delete(Answer).where(Answer.response_id == response.id))
-    for question in response.form.questions:
-        value = values.get(question.id)
-        if value:
-            db.add(
-                Answer(
-                    response_id=response.id,
-                    question_id=question.id,
-                    value=value,
-                )
-            )
+    _write_completed_answers(db, response, form, values)
 
     response.status = "completed"
     response.submitted_at = utc_now()
@@ -196,6 +211,53 @@ def complete_response(
     return {
         "status": "completed",
         "submitted_at": iso_time(response.submitted_at),
-        "thank_you_title": response.form.thank_you_title,
-        "thank_you_message": response.form.thank_you_message,
+        "thank_you_title": form.thank_you_title,
+        "thank_you_message": form.thank_you_message,
+    }
+
+
+@router.post("/forms/{slug}/responses/complete")
+def complete_response_without_session(
+    slug: str,
+    payload: AnswersUpdate,
+    db: Session = Depends(get_db),
+):
+    """Record a completed response when the original session is gone.
+
+    Vercel Functions are stateless and a submission can land on an instance
+    that never saw the start request. The browser sends the full answer set,
+    which is all that is needed to record the response.
+    """
+    form = db.scalar(
+        select(Form)
+        .where(Form.slug == slug, Form.status == "published")
+        .options(selectinload(Form.questions).selectinload(Question.jumps))
+    )
+    if form is None:
+        raise HTTPException(
+            status_code=404,
+            detail="This typeform is not published or does not exist.",
+        )
+
+    values = normalize_answers(payload.answers)
+    _validate_completion(form, values)
+
+    now = utc_now()
+    response = Response(
+        form=form,
+        status="completed",
+        started_at=now,
+        submitted_at=now,
+    )
+    db.add(response)
+    db.flush()
+    _write_completed_answers(db, response, form, values)
+    db.commit()
+    db.refresh(response)
+
+    return {
+        "status": "completed",
+        "submitted_at": iso_time(response.submitted_at),
+        "thank_you_title": form.thank_you_title,
+        "thank_you_message": form.thank_you_message,
     }

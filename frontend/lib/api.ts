@@ -230,6 +230,13 @@ export const api = {
       { answers },
     ),
 
+  completeResponseWithoutSession: (slug: string, answers: AnswerPayload[]) =>
+    sendJson<CompleteResponseResult>(
+      "POST",
+      `/api/public/forms/${encodeURIComponent(slug)}/responses/complete`,
+      { answers },
+    ),
+
   uploadFile: async (file: File): Promise<UploadedFile> => {
     const formData = new FormData();
     formData.append("file", file);

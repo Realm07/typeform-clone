@@ -89,6 +89,16 @@ export function FormFiller({ form }: FormFillerProps) {
 
   const startForm = useCallback(async () => {
     if (startLock.current || questions.length === 0) return;
+
+    // Returning to the welcome screen keeps the started response alive, so
+    // pressing Start again resumes it instead of creating a duplicate draft.
+    if (publicId) {
+      setStage("question");
+      setDirection("forward");
+      setStartError("");
+      return;
+    }
+
     startLock.current = true;
     setStarting(true);
     setStartError("");
@@ -105,7 +115,7 @@ export function FormFiller({ form }: FormFillerProps) {
       startLock.current = false;
       setStarting(false);
     }
-  }, [form.slug, questions.length]);
+  }, [form.slug, publicId, questions.length]);
 
   const completeForm = useCallback(
     async (answersToSend: Record<number, string>) => {
@@ -118,11 +128,42 @@ export function FormFiller({ form }: FormFillerProps) {
             question_id: Number(questionId),
             value,
           }));
-        const result = await api.completeResponse(publicId, payload);
+
+        let result: CompleteResponseResult;
+        try {
+          result = await api.completeResponse(publicId, payload);
+        } catch (problem) {
+          if (!(problem instanceof ApiError) || problem.status !== 404) {
+            throw problem;
+          }
+          // The backend is stateless on Vercel. If the instance that created
+          // this session is gone, submit the full answer set by form slug.
+          result = await api.completeResponseWithoutSession(
+            form.slug,
+            payload,
+          );
+          setPublicId(null);
+        }
+
         setFinished(result);
         setStage("ending");
         return true;
       } catch (problem) {
+        if (
+          problem instanceof ApiError &&
+          problem.status === 409 &&
+          /already been submitted/i.test(problem.message)
+        ) {
+          setFinished({
+            status: "completed",
+            submitted_at: new Date().toISOString(),
+            thank_you_title: form.thank_you_title,
+            thank_you_message: form.thank_you_message,
+          });
+          setStage("ending");
+          return true;
+        }
+
         const message = getErrorMessage(problem);
         if (problem instanceof ApiError && problem.questionId) {
           const targetIndex = questions.findIndex(
@@ -150,7 +191,7 @@ export function FormFiller({ form }: FormFillerProps) {
         setSubmitting(false);
       }
     },
-    [current, publicId, questions],
+    [current, form.slug, form.thank_you_message, form.thank_you_title, publicId, questions],
   );
 
   const goNext = useCallback(async () => {
@@ -544,6 +585,9 @@ export function FormFiller({ form }: FormFillerProps) {
                 </span>
               ) : null}
             </h1>
+            <p className="sr-only" aria-live="polite">
+              Question {index + 1} of {questions.length}
+            </p>
             {current.description ? (
               <p className="filler-question-description">
                 {current.description}
@@ -583,17 +627,15 @@ export function FormFiller({ form }: FormFillerProps) {
             </span>
           </div>
 
-          {index > 0 || current.type !== "short_text" ? (
-            <button
-              type="button"
-              className="filler-back"
-              onClick={goBack}
-              disabled={leaving !== null}
-            >
-              <Icon name="arrow-up" size={15} />
-              Back
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className="filler-back"
+            onClick={goBack}
+            disabled={leaving !== null}
+          >
+            <Icon name="arrow-up" size={15} />
+            Back
+          </button>
         </div>
       </main>
 

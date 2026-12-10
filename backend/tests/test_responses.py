@@ -234,3 +234,60 @@ def test_required_questions_skipped_by_logic_are_not_required(client):
     )
     assert blocked.status_code == 422
     assert blocked.json()["detail"]["question_id"] == skipped["id"]
+
+
+def test_completion_recovers_when_session_is_missing(client):
+    form, questions = build_published_form(client)
+
+    completed = client.post(
+        f"/api/public/forms/{form['slug']}/responses/complete",
+        json={
+            "answers": [
+                {"question_id": questions["starter"]["id"], "value": "Ada"},
+                {"question_id": questions["email"]["id"], "value": "ada@example.com"},
+                {"question_id": questions["choice"]["id"], "value": "Alpha"},
+                {"question_id": questions["rating"]["id"], "value": "4"},
+            ]
+        },
+    )
+    assert completed.status_code == 200
+    assert completed.json()["status"] == "completed"
+
+    summary = client.get(f"/api/forms/{form['id']}/summary").json()
+    assert summary["started_responses"] == 1
+    assert summary["total_responses"] == 1
+    assert summary["completion_rate"] == 100
+
+    responses = client.get(f"/api/forms/{form['id']}/responses").json()
+    assert len(responses) == 1
+    assert responses[0]["status"] == "completed"
+
+
+def test_completion_without_session_still_validates(client):
+    form, questions = build_published_form(client)
+
+    invalid = client.post(
+        f"/api/public/forms/{form['slug']}/responses/complete",
+        json={
+            "answers": [
+                {"question_id": questions["starter"]["id"], "value": "Ada"},
+            ]
+        },
+    )
+    assert invalid.status_code == 422
+    assert invalid.json()["detail"]["question_id"] == questions["email"]["id"]
+
+
+def test_completion_without_session_requires_published_form(client):
+    form, questions = build_published_form(client)
+    client.post(f"/api/forms/{form['id']}/unpublish")
+
+    blocked = client.post(
+        f"/api/public/forms/{form['slug']}/responses/complete",
+        json={
+            "answers": [
+                {"question_id": questions["starter"]["id"], "value": "Ada"},
+            ]
+        },
+    )
+    assert blocked.status_code == 404
