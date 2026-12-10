@@ -7,7 +7,8 @@ Base URL: `http://127.0.0.1:8000`
 - Public respondent endpoints are anonymous and only work for published forms.
 - Timestamps are ISO 8601 UTC strings, for example `2026-12-09T10:15:30Z`.
 - Interactive docs: `GET /api/docs` · OpenAPI schema: `GET /api/openapi.json`
-- Health: `GET /api/health` → `{"status": "ok"}`
+- Health: `GET /api/health` → `{"status": "ok", "database": "sqlite"}` (or
+  `"postgresql"` when a shared database is configured)
 
 ## Errors
 
