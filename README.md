@@ -359,7 +359,8 @@ backend service.
    instances.
 6. Deploy, then check `/`, `/f/customer-feedback`, `/forms/1/results`,
    `/api/health`, and `/api/docs`. `/api/health` should report
-   `"database":"postgresql"`.
+   `"database":"postgresql"`. If it still reports `"sqlite"`, add the
+   connection string as `DATABASE_URL` manually and redeploy.
 
 The checked-in `vercel.json` is:
 

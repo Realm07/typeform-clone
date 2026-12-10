@@ -225,6 +225,9 @@ copy of the README; it is the project log.
 - Added `/api/health` database reporting and a Postgres DDL compilation test.
 - Verified locally: form create/edit saves, upload-and-serve, and uploaded files
   surviving a backend restart.
+- Verified with two backend processes sharing one Postgres database: a form
+  created on one instance was read and edited on the other, and an upload from
+  one instance was served by the other.
 - The hosted deployment needs one environment step: connect a Postgres database
   in Vercel or set `DATABASE_URL`, then redeploy.
 
