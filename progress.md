@@ -240,8 +240,8 @@ copy of the README; it is the project log.
   scales, a random theme/font, and thank-you copy.
 - Content comes from a curated library of ten form concepts, so every run reads
   like a real form instead of random placeholder text.
-- Optional bundled questions are dropped between runs, and over half of generated
-  forms include a `No` logic jump that ends the form early.
+- Optional bundled questions are dropped between runs, and some generated forms
+  include a `No` logic jump that ends the form early.
 - The button has a distinct warm accent, a dice icon, keyboard focus, a loading
   state, a confirmation toast, and a visible text label on mobile.
 - Added generator-invariant tests across 80 seeded runs plus an API test that
@@ -426,6 +426,7 @@ Improve keyboard access and interaction polish
 Polish mobile builder navigation and filter semantics
 Use a shared database and database-backed uploads
 Add random typeform generator to the builder
+Correct random logic frequency in docs
 ```
 
 ## Known limitations

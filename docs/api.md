@@ -91,8 +91,8 @@ Creates a draft form and a starter short-text question, "What's your name?".
 Creates a complete draft from the curated random form library. No request body.
 
 The new form gets a random title, theme, font, thank-you copy, and four to six
-questions with mixed types, options, required flags, and rating scales. Over half
-of generated forms also include a `No` logic jump that ends the form early.
+questions with mixed types, options, required flags, and rating scales. Some
+generated forms also include a `No` logic jump that ends the form early.
 
 `201 Created` → the new full form document.
 
