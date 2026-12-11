@@ -473,15 +473,16 @@ shows a saving/saved/error indicator.
 | --- | --- |
 | `main.py` | App setup, lifespan (create tables + seed), CORS, upload serving, health |
 | `database.py` | Engine, SQLite/Postgres URL selection, session factory, dependency |
-| `models.py` | Six SQLAlchemy tables and relationships |
+| `models.py` | Seven SQLAlchemy tables and relationships |
 | `schemas.py` | Pydantic request validation, enums, field limits |
 | `serializers.py` | JSON output, consistent timestamps, summaries |
 | `helpers.py` | Ownership checks, slug generation, answer normalization, jump cleanup |
 | `validation.py` | Type/format validation, option cleaning, reachable-path logic |
+| `random_forms.py` | Curated question/theme library and random draft builder |
 | `stats.py` | Completion rate, average time, per-question summaries |
 | `seed.py` | Idempotent demo data |
 | `routers/creator.py` | Default creator profile |
-| `routers/forms.py` | CRUD, duplicate, publish/unpublish |
+| `routers/forms.py` | CRUD, randomise, duplicate, publish/unpublish |
 | `routers/questions.py` | Add, edit, reorder, delete, jump persistence |
 | `routers/public.py` | Published form, start/save/complete response |
 | `routers/responses.py` | Summary, response list/detail, CSV |

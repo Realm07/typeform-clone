@@ -144,6 +144,48 @@
   gap: 6px;
 }
 
+.builder-randomise-button {
+  padding: 0 11px;
+  border-color: rgba(255, 92, 53, 0.3);
+  background:
+    radial-gradient(
+      circle at 16% 0%,
+      rgba(255, 92, 53, 0.18),
+      transparent 68%
+    ),
+    var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-xs);
+}
+
+.builder-randomise-button svg {
+  color: var(--brand);
+  transition: transform 180ms ease;
+}
+
+.builder-randomise-button:hover:not(:disabled) {
+  border-color: rgba(255, 92, 53, 0.52);
+  background:
+    radial-gradient(
+      circle at 16% 0%,
+      rgba(255, 92, 53, 0.26),
+      transparent 68%
+    ),
+    var(--surface-soft);
+  color: var(--text);
+}
+
+.builder-randomise-button:hover:not(:disabled) svg {
+  transform: rotate(-10deg) scale(1.08);
+}
+
+.builder-randomise-button .spinner {
+  width: 14px;
+  height: 14px;
+  border-width: 1.5px;
+  color: var(--brand);
+}
+
 .builder-publish-button {
   margin-left: 4px;
 }
@@ -1707,6 +1749,16 @@
 
   .builder-topbar-action {
     width: 34px;
+  }
+
+  .builder-randomise-button {
+    width: auto;
+    padding: 0 10px;
+    gap: 6px;
+  }
+
+  .builder-randomise-button .builder-action-label {
+    display: inline;
   }
 
   .builder-canvas {

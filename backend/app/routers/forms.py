@@ -12,6 +12,7 @@ from ..helpers import (
     touch_form,
 )
 from ..models import Form, LogicJump, Question, Response, utc_now
+from ..random_forms import build_random_form
 from ..schemas import FormCreate, FormUpdate
 from ..serializers import form_summary_to_dict, form_to_dict
 
@@ -97,6 +98,59 @@ def create_form(payload: FormCreate, db: Session = Depends(get_db)):
     )
     db.commit()
 
+    return form_to_dict(get_owned_form(db, form.id))
+
+
+@router.post("/randomise", status_code=201)
+def randomise_form(db: Session = Depends(get_db)):
+    """Create a complete draft with a curated-but-random set of questions."""
+    generated = build_random_form()
+    title = generated["title"]
+
+    form = Form(
+        creator_id=DEFAULT_CREATOR_ID,
+        title=title,
+        description=generated["description"],
+        slug=make_unique_slug(db, title),
+        status="draft",
+        theme_color=generated["theme_color"],
+        background_color=generated["background_color"],
+        background_color_2=generated["background_color_2"],
+        font_family=generated["font_family"],
+        thank_you_title=generated["thank_you_title"],
+        thank_you_message=generated["thank_you_message"],
+    )
+    db.add(form)
+    db.flush()
+
+    questions = []
+    for position, generated_question in enumerate(generated["questions"]):
+        question = Question(
+            form_id=form.id,
+            type=generated_question["type"],
+            title=generated_question["title"],
+            description=generated_question["description"],
+            required=generated_question["required"],
+            position=position,
+            options=generated_question["options"],
+            settings=generated_question["settings"],
+        )
+        db.add(question)
+        db.flush()
+        questions.append(question)
+
+    for question, generated_question in zip(questions, generated["questions"]):
+        if generated_question["jump_value"] is None:
+            continue
+        db.add(
+            LogicJump(
+                question_id=question.id,
+                value=generated_question["jump_value"],
+                target_question_id=None,
+            )
+        )
+
+    db.commit()
     return form_to_dict(get_owned_form(db, form.id))
 
 

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Icon } from "@/components/shared/Icon";
@@ -32,10 +33,12 @@ interface BuilderClientProps {
 }
 
 export function BuilderClient({ initialForm }: BuilderClientProps) {
+  const router = useRouter();
   const { showToast } = useToast();
   const [form, setForm] = useState<Form>(initialForm);
   const [selected, setSelected] = useState<Selection>("start");
   const [adding, setAdding] = useState(false);
+  const [randomising, setRandomising] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -262,6 +265,20 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
     }
   }
 
+  async function handleRandomise() {
+    setRandomising(true);
+    // Do not strand edits from the form the creator was just working on.
+    await flushAll();
+    try {
+      const created = await api.randomiseForm();
+      showToast("A fresh random typeform is ready");
+      router.push(`/forms/${created.id}`);
+    } catch (problem) {
+      showToast(getErrorMessage(problem), "error");
+      setRandomising(false);
+    }
+  }
+
   function reorderQuestions(sourceIndex: number, targetIndex: number) {
     if (
       sourceIndex === targetIndex ||
@@ -475,6 +492,24 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
               </>
             )}
           </span>
+
+          <button
+            type="button"
+            className="btn btn-sm builder-topbar-action builder-randomise-button"
+            onClick={() => void handleRandomise()}
+            disabled={randomising}
+            aria-label="Create a random typeform"
+            title="Create a random typeform"
+          >
+            {randomising ? (
+              <span className="spinner" />
+            ) : (
+              <Icon name="dice" size={16} />
+            )}
+            <span className="builder-action-label">
+              {randomising ? "Randomising" : "Randomise"}
+            </span>
+          </button>
 
           <button
             type="button"

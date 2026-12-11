@@ -157,6 +157,9 @@ export const api = {
   createForm: (title: string) =>
     sendJson<Form>("POST", "/api/forms", { title }),
 
+  randomiseForm: () =>
+    request<Form>("/api/forms/randomise", { method: "POST" }),
+
   updateForm: (formId: number, changes: FormSettingsPatch) =>
     sendJson<Form>("PATCH", `/api/forms/${formId}`, changes),
 

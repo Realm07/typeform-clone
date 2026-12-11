@@ -29,6 +29,8 @@ individual responses, partial-response tracking, and CSV export.
 **Builder**
 
 - Create forms, rename them, duplicate them, delete them.
+- Randomise the builder into a brand-new draft with curated random questions,
+  theme, and optional logic.
 - Nine question types: short text, long text, multiple choice, dropdown, email,
   number, yes/no, rating, and file upload.
 - Drag-and-drop reordering, add, duplicate, and delete questions.
@@ -66,6 +68,7 @@ individual responses, partial-response tracking, and CSV export.
 
 - Logic jumps / conditional branching
 - Per-form themes (accent color, background gradient, font)
+- Random typeform generator
 - CSV export
 - Partial-response tracking and completion rate
 - File-upload questions (4 MB limit, image/PDF/Office/plain-text whitelist)
@@ -287,6 +290,7 @@ Base URL: `http://127.0.0.1:8000`. Full request/response examples are in
 | GET | `/api/creator` | Default creator profile |
 | GET | `/api/forms` | List creator forms with counts |
 | POST | `/api/forms` | Create a draft form + starter question |
+| POST | `/api/forms/randomise` | Create a complete random draft |
 | GET | `/api/forms/{id}` | Full form with ordered questions and jumps |
 | PATCH | `/api/forms/{id}` | Rename or update theme/thank-you settings |
 | DELETE | `/api/forms/{id}` | Delete form and all related data |
@@ -315,9 +319,10 @@ cd backend
 .\.venv\Scripts\python -m pytest -q
 ```
 
-16 tests cover form CRUD, question validation, publishing, public responses,
-partial responses, logic-aware required validation, stats, CSV output, and
-uploads. Tests use `backend/tests/test_app.db` and never touch the demo database.
+24 tests cover form CRUD, the random form generator, question validation,
+publishing, public responses, partial responses, logic-aware required validation,
+stats, CSV output, and uploads. Tests use `backend/tests/test_app.db` and never
+touch the demo database.
 
 Frontend checks:
 

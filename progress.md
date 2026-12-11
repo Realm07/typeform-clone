@@ -22,7 +22,7 @@ copy of the README; it is the project log.
 | CSV export | Done |
 | File uploads (database-backed) | Done |
 | Respondent motion + transitions | Done |
-| Backend tests | 22 passing |
+| Backend tests | 24 passing |
 | Frontend production build | Passing |
 | Mobile layout verification | Done at 390/820/1440 px |
 | README / architecture / API docs | Done |
@@ -231,6 +231,25 @@ copy of the README; it is the project log.
 - The hosted deployment needs one environment step: connect a Postgres database
   in Vercel or set `DATABASE_URL`, then redeploy.
 
+### 12. Random typeform generator — done
+
+- Added a **Randomise** button to the builder top bar. It creates a brand-new
+  draft and opens it, so the form currently being edited is never overwritten.
+- Added `POST /api/forms/randomise`: no request body, returns a complete draft
+  with four to six questions, mixed types, options, required flags, rating
+  scales, a random theme/font, and thank-you copy.
+- Content comes from a curated library of ten form concepts, so every run reads
+  like a real form instead of random placeholder text.
+- Optional bundled questions are dropped between runs, and over half of generated
+  forms include a `No` logic jump that ends the form early.
+- The button has a distinct warm accent, a dice icon, keyboard focus, a loading
+  state, a confirmation toast, and a visible text label on mobile.
+- Added generator-invariant tests across 80 seeded runs plus an API test that
+  creates, reads, renames, edits, and deletes a random draft.
+- Browser audit: **21/21** checks covering desktop/tablet/mobile visibility, the
+  loading state, keyboard activation, navigation to the new draft, question
+  counts/types, preview rendering, toast feedback, and horizontal overflow.
+
 ## Decisions log
 
 | Decision | Why |
@@ -253,6 +272,8 @@ copy of the README; it is the project log.
 | `/tmp` data folder on Vercel | The deployment filesystem is read-only; this keeps the demo bootable |
 | Postgres via `DATABASE_URL` | Serverless instances must share one durable database for forms and edits to exist everywhere |
 | Stateless completion fallback | Still protects the SQLite `/tmp` fallback when a submission lands on an instance that never saw the start request |
+| Randomise creates a new draft | Generating should never overwrite the form or responses the creator is already working on |
+| Curated random templates | Randomness is useful only when the generated form still reads like a real request |
 
 ## Verification log
 
@@ -261,13 +282,14 @@ copy of the README; it is the project log.
 ```text
 cd backend
 .\.venv\Scripts\python -m pytest -q
-22 passed, 1 warning in 1.73s
+24 passed, 1 warning in 1.73s
 ```
 
 Covered by tests:
 
 - creator and form listing shapes
 - form creation with starter question, rename, duplicate, delete
+- random form generator invariants and randomise endpoint creation/edit flow
 - publish/unpublish and public visibility
 - question add/edit/reorder/delete and validation
 - option cleaning and defaults
@@ -334,6 +356,19 @@ Mobile builder keeps Add question visible; no horizontal overflow
 No console or page errors
 ```
 
+Randomise audit with headless Chrome (`21/21` checks):
+
+```text
+Button is visible with tooltip; takes keyboard focus
+Enter activates a disabled "Randomising" loading state
+Navigation opens a new draft with 4–6 questions and several types
+Builder title and outline match the generated form
+Toast confirms creation; preview and tablet/mobile layouts render
+Mobile Randomise creates a separate new draft
+No horizontal overflow at 1440, 1024, or 390 px
+No console or page errors
+```
+
 Respondent walkthrough (seeded Customer Feedback):
 
 ```text
@@ -390,6 +425,7 @@ Make response completion resilient to lost sessions
 Improve keyboard access and interaction polish
 Polish mobile builder navigation and filter semantics
 Use a shared database and database-backed uploads
+Add random typeform generator to the builder
 ```
 
 ## Known limitations
