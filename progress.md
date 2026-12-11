@@ -22,7 +22,8 @@ copy of the README; it is the project log.
 | CSV export | Done |
 | File uploads (database-backed) | Done |
 | Respondent motion + transitions | Done |
-| Backend tests | 24 passing |
+| Random typeform generator + templates | Done |
+| Backend tests | 26 passing |
 | Frontend production build | Passing |
 | Mobile layout verification | Done at 390/820/1440 px |
 | README / architecture / API docs | Done |
@@ -238,17 +239,28 @@ copy of the README; it is the project log.
 - Added `POST /api/forms/randomise`: no request body, returns a complete draft
   with four to six questions, mixed types, options, required flags, rating
   scales, a random theme/font, and thank-you copy.
-- Content comes from a curated library of ten form concepts, so every run reads
-  like a real form instead of random placeholder text.
+- Content comes from a curated library of **40 form concepts** and **24 themes**,
+  so every run reads like a real form instead of random placeholder text. The
+  library covers feedback, RSVPs, applications, surveys, bookings, signups,
+  community groups, and more.
 - Optional bundled questions are dropped between runs, and some generated forms
   include a `No` logic jump that ends the form early.
-- The button has a distinct warm accent, a dice icon, keyboard focus, a loading
-  state, a confirmation toast, and a visible text label on mobile.
-- Added generator-invariant tests across 80 seeded runs plus an API test that
-  creates, reads, renames, edits, and deletes a random draft.
-- Browser audit: **21/21** checks covering desktop/tablet/mobile visibility, the
-  loading state, keyboard activation, navigation to the new draft, question
-  counts/types, preview rendering, toast feedback, and horizontal overflow.
+- Added a second action, **Replace this form**, behind a split-button menu. It
+  asks for confirmation because it clears the current questions and responses,
+  then keeps the form id, slug, and public link.
+- Added **Randomise** to the dashboard as well, so a creator can start from a
+  random form without opening the builder first.
+- Navigation is now save-aware: randomise, replace, publish, share-publish, back,
+  and results wait for queued edits. A failed save is retried on the next
+  attempt and blocks navigation with a clear message instead of silently
+  abandoning changes.
+- Added generator-invariant tests across 80 seeded runs, a library-variety test,
+  an API create/read/edit/delete test, and an in-place replace test that verifies
+  old responses are cleared.
+- Browser audits: **21/21** checks for the original randomise flow and **18/18**
+  checks for the dashboard action, split-button menu, replace confirmation,
+  failed-save gate, retry, and mobile menu placement.
+- Refreshed the dashboard and builder screenshots to show the new controls.
 
 ## Decisions log
 
@@ -273,7 +285,9 @@ copy of the README; it is the project log.
 | Postgres via `DATABASE_URL` | Serverless instances must share one durable database for forms and edits to exist everywhere |
 | Stateless completion fallback | Still protects the SQLite `/tmp` fallback when a submission lands on an instance that never saw the start request |
 | Randomise creates a new draft | Generating should never overwrite the form or responses the creator is already working on |
-| Curated random templates | Randomness is useful only when the generated form still reads like a real request |
+| Replace is explicit and confirmed | Overwriting a form in place is useful, but clearing its questions and responses must never happen on a stray click |
+| Navigation waits for saves | Leaving the builder before queued edits land silently loses work when the network fails |
+| Curated random templates | Forty concepts keep randomness useful: every generated form still reads like a real request |
 
 ## Verification log
 
@@ -282,14 +296,15 @@ copy of the README; it is the project log.
 ```text
 cd backend
 .\.venv\Scripts\python -m pytest -q
-24 passed, 1 warning in 1.73s
+26 passed, 1 warning in 2.42s
 ```
 
 Covered by tests:
 
 - creator and form listing shapes
 - form creation with starter question, rename, duplicate, delete
-- random form generator invariants and randomise endpoint creation/edit flow
+- random library variety and generator invariants across 80 seeded runs
+- randomise endpoint creation/edit flow and in-place replace with response cleanup
 - publish/unpublish and public visibility
 - question add/edit/reorder/delete and validation
 - option cleaning and defaults
@@ -369,6 +384,19 @@ No horizontal overflow at 1440, 1024, or 390 px
 No console or page errors
 ```
 
+Extended randomise audit with headless Chrome (`18/18` checks):
+
+```text
+Dashboard Randomise opens a new draft
+Menu opens from the keyboard, focuses, arrows, and restores focus on Escape
+Replace asks for confirmation; Cancel leaves the form untouched
+Replace keeps the same id and public link and installs a new question set
+Failed save blocks navigation and shows "Not saved"
+Retry saves the queued edit before navigating
+Mobile split control and menu stay inside a 390 px viewport
+No unexpected console or page errors
+```
+
 Respondent walkthrough (seeded Customer Feedback):
 
 ```text
@@ -427,6 +455,9 @@ Polish mobile builder navigation and filter semantics
 Use a shared database and database-backed uploads
 Add random typeform generator to the builder
 Correct random logic frequency in docs
+Expand random templates and add replace flow
+Add dashboard randomise and guard unsaved navigation
+Refresh screenshots and simplify the README
 ```
 
 ## Known limitations
@@ -455,4 +486,4 @@ Correct random logic frequency in docs
 3. Add screenshots of dark mode and the logic panel to the README.
 4. Add authentication and true multi-creator ownership.
 5. Add compound logic rules and hidden fields.
-6. Add browser-level end-to-end tests for the builder and filler.
+6. Move the browser audits into the repository as an npm script.
