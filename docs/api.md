@@ -96,6 +96,18 @@ generated forms also include a `No` logic jump that ends the form early.
 
 `201 Created` → the new full form document.
 
+### `POST /api/forms/{form_id}/randomise`
+
+Replaces an existing form's content with a fresh random typeform. No request
+body.
+
+The form keeps its `id`, `slug`, `status`, and public link, but its questions and
+any collected responses are deleted first because they describe the old content.
+Title, description, theme, thank-you copy, questions, options, and logic jumps are
+then replaced.
+
+`200 OK` → the updated full form document.
+
 ### `GET /api/forms/{form_id}`
 
 Full form document with ordered questions and jumps.

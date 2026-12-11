@@ -403,7 +403,7 @@ classDiagram
     class DashboardClient {
         +initialForms
         -search, filter, modals
-        +create, rename, duplicate, delete
+        +create, randomise, rename, duplicate, delete
         +publish, share
     }
     class FormCard
@@ -412,7 +412,9 @@ classDiagram
         +initialForm
         -form state, save state
         +autosave form / question
+        +randomise, replace, publish
         +reorder, add, delete
+        +save-gated navigation
     }
     class BuilderOutline
     class QuestionEditor
@@ -478,7 +480,7 @@ shows a saving/saved/error indicator.
 | `serializers.py` | JSON output, consistent timestamps, summaries |
 | `helpers.py` | Ownership checks, slug generation, answer normalization, jump cleanup |
 | `validation.py` | Type/format validation, option cleaning, reachable-path logic |
-| `random_forms.py` | Curated question/theme library and random draft builder |
+| `random_forms.py` | Forty curated form concepts, twenty-four themes, and the random draft builder |
 | `stats.py` | Completion rate, average time, per-question summaries |
 | `seed.py` | Idempotent demo data |
 | `routers/creator.py` | Default creator profile |

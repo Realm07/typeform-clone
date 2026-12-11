@@ -21,6 +21,47 @@ router = APIRouter(prefix="/forms", tags=["forms"])
 DEFAULT_QUESTION_TITLE = "What's your name?"
 
 
+def _add_generated_questions(db: Session, form: Form, generated: dict) -> None:
+    """Persist a generated question set and its logic jumps."""
+    questions = []
+    for position, generated_question in enumerate(generated["questions"]):
+        question = Question(
+            form_id=form.id,
+            type=generated_question["type"],
+            title=generated_question["title"],
+            description=generated_question["description"],
+            required=generated_question["required"],
+            position=position,
+            options=generated_question["options"],
+            settings=generated_question["settings"],
+        )
+        db.add(question)
+        db.flush()
+        questions.append(question)
+
+    for question, generated_question in zip(questions, generated["questions"]):
+        if generated_question["jump_value"] is None:
+            continue
+        db.add(
+            LogicJump(
+                question_id=question.id,
+                value=generated_question["jump_value"],
+                target_question_id=None,
+            )
+        )
+
+
+def _apply_generated_form(form: Form, generated: dict) -> None:
+    form.title = generated["title"]
+    form.description = generated["description"]
+    form.theme_color = generated["theme_color"]
+    form.background_color = generated["background_color"]
+    form.background_color_2 = generated["background_color_2"]
+    form.font_family = generated["font_family"]
+    form.thank_you_title = generated["thank_you_title"]
+    form.thank_you_message = generated["thank_you_message"]
+
+
 @router.get("")
 def list_forms(db: Session = Depends(get_db)):
     forms = db.scalars(
@@ -123,34 +164,32 @@ def randomise_form(db: Session = Depends(get_db)):
     db.add(form)
     db.flush()
 
-    questions = []
-    for position, generated_question in enumerate(generated["questions"]):
-        question = Question(
-            form_id=form.id,
-            type=generated_question["type"],
-            title=generated_question["title"],
-            description=generated_question["description"],
-            required=generated_question["required"],
-            position=position,
-            options=generated_question["options"],
-            settings=generated_question["settings"],
-        )
-        db.add(question)
-        db.flush()
-        questions.append(question)
-
-    for question, generated_question in zip(questions, generated["questions"]):
-        if generated_question["jump_value"] is None:
-            continue
-        db.add(
-            LogicJump(
-                question_id=question.id,
-                value=generated_question["jump_value"],
-                target_question_id=None,
-            )
-        )
-
+    _add_generated_questions(db, form, generated)
     db.commit()
+    return form_to_dict(get_owned_form(db, form.id))
+
+
+@router.post("/{form_id}/randomise")
+def replace_with_random_form(form_id: int, db: Session = Depends(get_db)):
+    """Replace an existing form's content with a fresh random typeform.
+
+    The form keeps its id, slug, status, and public link, but old questions and
+    responses are removed because they belong to the previous content.
+    """
+    form = get_owned_form(db, form_id)
+    generated = build_random_form()
+
+    for response in list(form.responses):
+        db.delete(response)
+    for question in list(form.questions):
+        db.delete(question)
+    db.flush()
+
+    _apply_generated_form(form, generated)
+    _add_generated_questions(db, form, generated)
+    touch_form(form)
+    db.commit()
+    db.expire(form, ["questions"])
     return form_to_dict(get_owned_form(db, form.id))
 
 

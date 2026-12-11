@@ -3,10 +3,26 @@
 import random
 import re
 
-from app.random_forms import build_random_form
+from app.random_forms import FORM_TEMPLATES, THEMES, build_random_form
 from app.validation import QUESTION_TYPES
 
 HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def test_curated_library_has_broad_variety():
+    titles = [template.title for template in FORM_TEMPLATES]
+
+    assert len(FORM_TEMPLATES) >= 36
+    assert len(set(titles)) == len(titles)
+    assert len(THEMES) >= 20
+    assert len({theme.theme_color for theme in THEMES}) == len(THEMES)
+
+    for template in FORM_TEMPLATES:
+        assert 5 <= len(template.questions) <= 6
+        assert all(question.title for question in template.questions)
+        assert len({question.title for question in template.questions}) == len(
+            template.questions
+        )
 
 
 def test_random_form_generator_stays_valid():
@@ -104,3 +120,42 @@ def test_randomise_creates_a_complete_editable_draft(client):
     assert public.status_code == 404
 
     assert client.delete(f"/api/forms/{created['id']}").status_code == 200
+
+
+def test_replace_randomises_in_place_and_clears_old_responses(client):
+    created = client.post("/api/forms/randomise").json()
+    form_id = created["id"]
+
+    published = client.post(f"/api/forms/{form_id}/publish")
+    assert published.status_code == 200, published.text
+    assert published.json()["slug"] == created["slug"]
+
+    started = client.post(f"/api/public/forms/{created['slug']}/responses")
+    assert started.status_code == 201, started.text
+
+    replaced = client.post(f"/api/forms/{form_id}/randomise")
+    assert replaced.status_code == 200, replaced.text
+    updated = replaced.json()
+
+    assert updated["id"] == form_id
+    assert updated["slug"] == created["slug"]
+    assert updated["status"] == "published"
+    assert 4 <= len(updated["questions"]) <= 6
+    assert [question["position"] for question in updated["questions"]] == list(
+        range(len(updated["questions"]))
+    )
+    assert len({question["id"] for question in updated["questions"]}) == len(
+        updated["questions"]
+    )
+
+    # Old responses described the old questions, so replacing the content
+    # clears them along with the questions.
+    responses = client.get(f"/api/forms/{form_id}/responses")
+    assert responses.status_code == 200
+    assert responses.json() == []
+
+    public = client.get(f"/api/public/forms/{created['slug']}")
+    assert public.status_code == 200
+    assert public.json()["id"] == form_id
+
+    assert client.delete(f"/api/forms/{form_id}").status_code == 200
