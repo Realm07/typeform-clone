@@ -229,8 +229,10 @@ copy of the README; it is the project log.
 - Verified with two backend processes sharing one Postgres database: a form
   created on one instance was read and edited on the other, and an upload from
   one instance was served by the other.
-- The hosted deployment needs one environment step: connect a Postgres database
-  in Vercel or set `DATABASE_URL`, then redeploy.
+- The owner connected Vercel Postgres on 2026-12-11. The live deployment now
+  reports `{"status":"ok","database":"postgresql"}`; a temporary form created
+  and edited through the live API stayed consistent across four reads and was
+  deleted afterward.
 
 ### 12. Random typeform generator — done
 
@@ -413,6 +415,10 @@ Desktop and 390 px layouts have no horizontal overflow
 No unexpected console or page errors
 ```
 
+Rechecked on the live deployment on 2026-12-11: the compact row opened a
+six-column picker with all 30 themes, and the 390 px dialog used two columns
+and stayed inside the viewport.
+
 Respondent walkthrough (seeded Customer Feedback):
 
 ```text
@@ -480,10 +486,8 @@ Move theme presets into a picker dialog
 
 ## Known limitations
 
-- **Vercel needs a shared database.** Set `DATABASE_URL` (or connect Vercel
-  Postgres so `POSTGRES_URL` is injected) before testing form edits on the
-  hosted demo. Without it, the SQLite fallback stays in per-instance `/tmp` and
-  forms can return `Form not found` when a later request hits another instance.
+- **SQLite is still the local default.** The hosted demo runs on Vercel
+  Postgres; local development uses SQLite unless `DATABASE_URL` is set.
 - **No auth or team accounts.** Anyone with the app URL reaches the creator
   dashboard (single creator). Public forms still need no login.
 - **Uploads are unscanned database rows.** Extension + size checks only; use
@@ -497,11 +501,8 @@ Move theme presets into a picker dialog
 
 ## If I continued
 
-1. Connect Postgres to the Vercel project, redeploy, and confirm
-   `/api/health` reports `"database":"postgresql"`, then retest create/edit
-   across several requests.
-2. Move uploads to object storage if files larger than 4 MB are needed.
-3. Add screenshots of dark mode and the logic panel to the README.
-4. Add authentication and true multi-creator ownership.
-5. Add compound logic rules and hidden fields.
-6. Move the browser audits into the repository as an npm script.
+1. Move uploads to object storage if files larger than 4 MB are needed.
+2. Add screenshots of dark mode and the logic panel to the README.
+3. Add authentication and true multi-creator ownership.
+4. Add compound logic rules and hidden fields.
+5. Move the browser audits into the repository as an npm script.
