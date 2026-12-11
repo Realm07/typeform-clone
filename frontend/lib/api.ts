@@ -160,6 +160,9 @@ export const api = {
   randomiseForm: () =>
     request<Form>("/api/forms/randomise", { method: "POST" }),
 
+  replaceWithRandomForm: (formId: number) =>
+    request<Form>(`/api/forms/${formId}/randomise`, { method: "POST" }),
+
   updateForm: (formId: number, changes: FormSettingsPatch) =>
     sendJson<Form>("PATCH", `/api/forms/${formId}`, changes),
 

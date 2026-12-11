@@ -44,6 +44,7 @@ export type IconName =
   | "credit-card"
   | "sparkles"
   | "dice"
+  | "refresh"
   | "enter"
   | "monitor"
   | "phone"
@@ -331,6 +332,14 @@ const icons: Record<IconName, ReactNode> = {
       <circle cx="15.5" cy="15.5" r="1.4" fill="currentColor" stroke="none" />
       <circle cx="15.5" cy="8.5" r="1.1" fill="currentColor" stroke="none" />
       <circle cx="8.5" cy="15.5" r="1.1" fill="currentColor" stroke="none" />
+    </>
+  ),
+  refresh: (
+    <>
+      <path d="M20 11a8 8 0 0 0-14.9-4.4L3 10" />
+      <path d="M3 4v6h6" />
+      <path d="M4 13a8 8 0 0 0 14.9 4.4L21 14" />
+      <path d="M21 20v-6h-6" />
     </>
   ),
   enter: (

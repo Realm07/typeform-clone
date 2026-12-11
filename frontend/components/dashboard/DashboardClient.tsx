@@ -59,6 +59,7 @@ export function DashboardClient({
   const [busyFormId, setBusyFormId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [publishingShare, setPublishingShare] = useState(false);
+  const [randomising, setRandomising] = useState(false);
 
   const counts = useMemo(
     () => ({
@@ -102,6 +103,18 @@ export function DashboardClient({
     setCreateOpen(false);
     showToast("Your typeform is ready");
     router.push(`/forms/${form.id}`);
+  }
+
+  async function handleRandomise() {
+    setRandomising(true);
+    try {
+      const created = await api.randomiseForm();
+      showToast("A fresh random typeform is ready");
+      router.push(`/forms/${created.id}`);
+    } catch (problem) {
+      showToast(getErrorMessage(problem), "error");
+      setRandomising(false);
+    }
   }
 
   function handleRenamed(formId: number, title: string) {
@@ -209,6 +222,19 @@ export function DashboardClient({
               placeholder="Search forms"
             />
           </label>
+          <button
+            type="button"
+            className="btn btn-secondary dashboard-randomise-button"
+            onClick={() => void handleRandomise()}
+            disabled={randomising}
+          >
+            {randomising ? (
+              <span className="spinner" />
+            ) : (
+              <Icon name="dice" size={18} />
+            )}
+            {randomising ? "Randomising" : "Randomise"}
+          </button>
           <button
             type="button"
             className="btn btn-primary"

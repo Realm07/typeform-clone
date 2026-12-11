@@ -39,6 +39,9 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
   const [selected, setSelected] = useState<Selection>("start");
   const [adding, setAdding] = useState(false);
   const [randomising, setRandomising] = useState(false);
+  const [randomMenuOpen, setRandomMenuOpen] = useState(false);
+  const [replaceOpen, setReplaceOpen] = useState(false);
+  const [replacing, setReplacing] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -54,6 +57,9 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
   const pendingSaves = useRef(0);
   const saveFailed = useRef(false);
   const dirtyRef = useRef(false);
+  const leavingRef = useRef(false);
+  const randomMenuRef = useRef<HTMLDivElement>(null);
+  const randomMenuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const timers = questionTimers.current;
@@ -92,9 +98,72 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [selected]);
 
+  // The randomise split-button menu mirrors the dashboard card menu: focus
+  // moves to the first item, arrows cycle, and Escape returns to the trigger.
+  useEffect(() => {
+    if (!randomMenuOpen) return;
+
+    const focusTimer = window.setTimeout(() => {
+      randomMenuRef.current
+        ?.querySelector<HTMLButtonElement>('[role="menuitem"]')
+        ?.focus();
+    }, 0);
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setRandomMenuOpen(false);
+        randomMenuButtonRef.current?.focus();
+        return;
+      }
+
+      if (
+        event.key !== "ArrowDown" &&
+        event.key !== "ArrowUp" &&
+        event.key !== "Home" &&
+        event.key !== "End"
+      ) {
+        return;
+      }
+
+      const items = Array.from(
+        randomMenuRef.current?.querySelectorAll<HTMLButtonElement>(
+          '[role="menuitem"]:not([disabled])',
+        ) || [],
+      );
+      if (items.length === 0) return;
+
+      event.preventDefault();
+      const currentIndex = items.indexOf(
+        document.activeElement as HTMLButtonElement,
+      );
+      let nextIndex = 0;
+      if (event.key === "ArrowDown") {
+        nextIndex =
+          currentIndex === -1 ? 0 : (currentIndex + 1) % items.length;
+      } else if (event.key === "ArrowUp") {
+        nextIndex =
+          currentIndex === -1
+            ? items.length - 1
+            : (currentIndex - 1 + items.length) % items.length;
+      } else if (event.key === "End") {
+        nextIndex = items.length - 1;
+      }
+      items[nextIndex]?.focus();
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [randomMenuOpen]);
+
   function beginSave() {
+    if (pendingSaves.current === 0) {
+      saveFailed.current = false;
+    }
     pendingSaves.current += 1;
-    saveFailed.current = false;
     setSaveState("saving");
   }
 
@@ -114,9 +183,12 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
     }
   }
 
-  async function flushQuestion(questionId: number) {
+  async function flushQuestion(
+    questionId: number,
+    notify = true,
+  ): Promise<boolean> {
     const patch = questionPatches.current.get(questionId);
-    if (!patch || Object.keys(patch).length === 0) return;
+    if (!patch || Object.keys(patch).length === 0) return true;
     questionPatches.current.delete(questionId);
 
     const timer = questionTimers.current.get(questionId);
@@ -129,15 +201,22 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
     try {
       await api.updateQuestion(form.id, questionId, patch);
       endSave(true);
+      return true;
     } catch (problem) {
       endSave(false);
-      showToast(getErrorMessage(problem), "error");
+      // Keep the failed edit queued so the next save or retry can send it.
+      questionPatches.current.set(questionId, {
+        ...patch,
+        ...(questionPatches.current.get(questionId) || {}),
+      });
+      if (notify) showToast(getErrorMessage(problem), "error");
+      return false;
     }
   }
 
-  async function flushFormPatch() {
+  async function flushFormPatch(notify = true): Promise<boolean> {
     const patch = formPatch.current;
-    if (Object.keys(patch).length === 0) return;
+    if (Object.keys(patch).length === 0) return true;
     formPatch.current = {};
 
     if (formTimer.current !== null) {
@@ -146,25 +225,62 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
     }
 
     if (patch.title !== undefined && !patch.title.trim()) {
-      return;
+      return true;
     }
 
     beginSave();
     try {
       await api.updateForm(form.id, patch);
       endSave(true);
+      return true;
     } catch (problem) {
       endSave(false);
-      showToast(getErrorMessage(problem), "error");
+      formPatch.current = {
+        ...patch,
+        ...formPatch.current,
+      };
+      if (notify) showToast(getErrorMessage(problem), "error");
+      return false;
     }
   }
 
-  async function flushAll() {
+  async function flushAll(notify = true): Promise<boolean> {
     const ids = Array.from(questionPatches.current.keys());
-    await Promise.all([
-      ...ids.map((questionId) => flushQuestion(questionId)),
-      flushFormPatch(),
+    const outcomes = await Promise.all([
+      ...ids.map((questionId) => flushQuestion(questionId, notify)),
+      flushFormPatch(notify),
     ]);
+
+    // A debounced save may already have been in flight when this gate started.
+    // Wait for it too so navigation never races a request that is about to fail.
+    while (pendingSaves.current > 0) {
+      await new Promise((resolve) => window.setTimeout(resolve, 25));
+    }
+
+    return (
+      outcomes.every(Boolean) &&
+      !saveFailed.current &&
+      questionPatches.current.size === 0 &&
+      Object.keys(formPatch.current).length === 0
+    );
+  }
+
+  async function ensureSaved(): Promise<boolean> {
+    const saved = await flushAll(false);
+    if (!saved) {
+      showToast(
+        "Your latest changes could not be saved. Check your connection and try again.",
+        "error",
+      );
+    }
+    return saved;
+  }
+
+  async function navigateAfterSave(href: string) {
+    if (leavingRef.current) return;
+    if (!(await ensureSaved())) return;
+    leavingRef.current = true;
+    router.push(href);
   }
 
   function applyQuestionPatch(question: Question, patch: QuestionPatch): Question {
@@ -268,7 +384,10 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
   async function handleRandomise() {
     setRandomising(true);
     // Do not strand edits from the form the creator was just working on.
-    await flushAll();
+    if (!(await ensureSaved())) {
+      setRandomising(false);
+      return;
+    }
     try {
       const created = await api.randomiseForm();
       showToast("A fresh random typeform is ready");
@@ -276,6 +395,39 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
     } catch (problem) {
       showToast(getErrorMessage(problem), "error");
       setRandomising(false);
+    }
+  }
+
+  async function handleReplace() {
+    setReplacing(true);
+    if (!(await ensureSaved())) {
+      setReplacing(false);
+      return;
+    }
+    try {
+      const updated = await api.replaceWithRandomForm(form.id);
+
+      questionTimers.current.forEach((timer) => window.clearTimeout(timer));
+      questionTimers.current.clear();
+      questionPatches.current.clear();
+      formPatch.current = {};
+      if (formTimer.current !== null) {
+        window.clearTimeout(formTimer.current);
+        formTimer.current = null;
+      }
+
+      setForm(updated);
+      setSelected("start");
+      setReplaceOpen(false);
+      dirtyRef.current = false;
+      saveFailed.current = false;
+      pendingSaves.current = 0;
+      setSaveState("saved");
+      showToast("This typeform is now a fresh random one");
+    } catch (problem) {
+      showToast(getErrorMessage(problem), "error");
+    } finally {
+      setReplacing(false);
     }
   }
 
@@ -374,7 +526,10 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
 
   async function handlePublish() {
     setPublishing(true);
-    await flushAll();
+    if (!(await ensureSaved())) {
+      setPublishing(false);
+      return;
+    }
     try {
       const updated =
         form.status === "published"
@@ -400,7 +555,10 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
 
   async function handleSharePublish() {
     setPublishing(true);
-    await flushAll();
+    if (!(await ensureSaved())) {
+      setPublishing(false);
+      return;
+    }
     try {
       const updated = await api.publishForm(form.id);
       setForm((current) => ({
@@ -435,11 +593,22 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
             href="/"
             className="builder-back"
             aria-label="Back to my forms"
-            onClick={() => void flushAll()}
+            onClick={(event) => {
+              event.preventDefault();
+              void navigateAfterSave("/");
+            }}
           >
             <Icon name="arrow-left" size={18} />
           </Link>
-          <Link href="/" className="builder-logo-link" aria-label="typeform home">
+          <Link
+            href="/"
+            className="builder-logo-link"
+            aria-label="typeform home"
+            onClick={(event) => {
+              event.preventDefault();
+              void navigateAfterSave("/");
+            }}
+          >
             <Logo small />
           </Link>
           <span className="builder-topbar-divider" />
@@ -493,23 +662,92 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
             )}
           </span>
 
-          <button
-            type="button"
-            className="btn btn-sm builder-topbar-action builder-randomise-button"
-            onClick={() => void handleRandomise()}
-            disabled={randomising}
-            aria-label="Create a random typeform"
-            title="Create a random typeform"
+          <div
+            className="builder-randomise-group"
+            onBlur={(event) => {
+              if (
+                randomMenuOpen &&
+                !event.currentTarget.contains(
+                  event.relatedTarget as Node | null,
+                )
+              ) {
+                setRandomMenuOpen(false);
+              }
+            }}
           >
-            {randomising ? (
-              <span className="spinner" />
-            ) : (
-              <Icon name="dice" size={16} />
-            )}
-            <span className="builder-action-label">
-              {randomising ? "Randomising" : "Randomise"}
-            </span>
-          </button>
+            <button
+              type="button"
+              className="btn btn-sm builder-topbar-action builder-randomise-button"
+              onClick={() => void handleRandomise()}
+              disabled={randomising}
+              aria-label="Create a random typeform"
+              title="Create a random typeform"
+            >
+              {randomising ? (
+                <span className="spinner" />
+              ) : (
+                <Icon name="dice" size={16} />
+              )}
+              <span className="builder-action-label">
+                {randomising ? "Randomising" : "Randomise"}
+              </span>
+            </button>
+            <button
+              ref={randomMenuButtonRef}
+              type="button"
+              className="btn btn-sm builder-randomise-toggle"
+              aria-label="More randomise options"
+              title="More randomise options"
+              aria-haspopup="menu"
+              aria-expanded={randomMenuOpen}
+              disabled={randomising || replacing}
+              onClick={() => setRandomMenuOpen((open) => !open)}
+            >
+              <Icon name="chevron-down" size={14} />
+            </button>
+
+            {randomMenuOpen ? (
+              <>
+                <button
+                  type="button"
+                  className="card-menu-scrim"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  onClick={() => setRandomMenuOpen(false)}
+                />
+                <div
+                  className="card-menu builder-randomise-menu"
+                  role="menu"
+                  ref={randomMenuRef}
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-item"
+                    onClick={() => {
+                      setRandomMenuOpen(false);
+                      void handleRandomise();
+                    }}
+                  >
+                    <Icon name="dice" size={16} />
+                    New random typeform
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="menu-item"
+                    onClick={() => {
+                      setRandomMenuOpen(false);
+                      setReplaceOpen(true);
+                    }}
+                  >
+                    <Icon name="refresh" size={16} />
+                    Replace this form
+                  </button>
+                </div>
+              </>
+            ) : null}
+          </div>
 
           <button
             type="button"
@@ -525,7 +763,10 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
             href={`/forms/${form.id}/results`}
             className="btn btn-ghost btn-sm builder-topbar-action"
             aria-label="View results"
-            onClick={() => void flushAll()}
+            onClick={(event) => {
+              event.preventDefault();
+              void navigateAfterSave(`/forms/${form.id}/results`);
+            }}
           >
             <Icon name="chart" size={16} />
             <span className="builder-action-label">Results</span>
@@ -780,6 +1021,23 @@ export function BuilderClient({ initialForm }: BuilderClientProps) {
         form={{ title: form.title, slug: form.slug, status: form.status }}
         onPublish={handleSharePublish}
         publishing={publishing}
+      />
+
+      <ConfirmDialog
+        open={replaceOpen}
+        title="Replace this typeform?"
+        description={
+          replaceOpen
+            ? `“${form.title || "This typeform"}” will be replaced with a brand-new random typeform. Its current questions and any responses collected will be permanently deleted. The public link stays the same.`
+            : ""
+        }
+        confirmLabel="Replace typeform"
+        dangerous
+        busy={replacing}
+        onConfirm={handleReplace}
+        onClose={() => {
+          if (!replacing) setReplaceOpen(false);
+        }}
       />
 
       <ConfirmDialog

@@ -373,6 +373,19 @@
   flex-wrap: wrap;
 }
 
+.dashboard-randomise-button svg {
+  color: var(--brand);
+}
+
+.dashboard-randomise-button:hover:not(:disabled) {
+  border-color: rgba(255, 92, 53, 0.42);
+  background: var(--surface-soft);
+}
+
+.dashboard-randomise-button .spinner {
+  color: var(--brand);
+}
+
 .search-box {
   display: flex;
   align-items: center;
