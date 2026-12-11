@@ -20,7 +20,8 @@ No account is needed to try it or to fill in a form.
 - **Let the dice decide.** Press **Randomise** and a complete form appears,
   ready to edit. You can also use the arrow next to it to replace the form
   you're working on with a fresh random one.
-- **Pick the mood.** Choose a color, background, and font for each form.
+- **Pick the mood.** Choose from 30 ready-made color themes, or set your own
+  colors and font.
 - **Ask almost anything.** Short answers, long answers, multiple choice,
   dropdowns, email, numbers, yes/no, ratings, and file uploads.
 - **Add a little logic.** If someone answers one way, you can skip them ahead

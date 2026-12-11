@@ -480,7 +480,7 @@ shows a saving/saved/error indicator.
 | `serializers.py` | JSON output, consistent timestamps, summaries |
 | `helpers.py` | Ownership checks, slug generation, answer normalization, jump cleanup |
 | `validation.py` | Type/format validation, option cleaning, reachable-path logic |
-| `random_forms.py` | Forty curated form concepts, twenty-four themes, and the random draft builder |
+| `random_forms.py` | Forty form concepts, thirty selectable theme presets (including the 24 random themes), and the random draft builder |
 | `stats.py` | Completion rate, average time, per-question summaries |
 | `seed.py` | Idempotent demo data |
 | `routers/creator.py` | Default creator profile |

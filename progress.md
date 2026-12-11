@@ -16,7 +16,7 @@ copy of the README; it is the project log.
 | Builder + drag reorder + live preview | Done |
 | Public one-question-at-a-time flow | Done |
 | Logic jumps | Done |
-| Themes + dark mode | Done |
+| Themes + dark mode | 30 presets |
 | Results summary + response detail | Done |
 | Partial responses + completion rate | Done |
 | CSV export | Done |
@@ -87,8 +87,8 @@ copy of the README; it is the project log.
   the outline menu).
 - Add menu for all nine question types.
 - Question editor: title, description, required switch, options, rating scale.
-- Theme panel: presets, accent color, background gradient, font, and thank-you
-  copy.
+- Theme panel: 30 ready-made presets, accent color, background gradient, font,
+  and thank-you copy.
 - Logic panel: destinations per choice, including "End form".
 - Preview simulator with desktop/mobile frame, keyboard advance, and no API
   writes.
@@ -243,6 +243,10 @@ copy of the README; it is the project log.
   so every run reads like a real form instead of random placeholder text. The
   library covers feedback, RSVPs, applications, surveys, bookings, signups,
   community groups, and more.
+- The Design panel now shows all **24 random themes** as named, selectable
+  presets alongside the six original presets, for **30 themes** in total. The
+  active palette is highlighted and scrolled into view, and the swatch grid
+  scrolls inside the panel so the color and font controls stay within reach.
 - Optional bundled questions are dropped between runs, and some generated forms
   include a `No` logic jump that ends the form early.
 - Added a second action, **Replace this form**, behind a split-button menu. It
@@ -397,6 +401,16 @@ Mobile split control and menu stay inside a 390 px viewport
 No unexpected console or page errors
 ```
 
+Theme library audit with headless Chrome (`12/12` checks):
+
+```text
+Design panel lists all 30 presets, including the 24 random themes
+Choosing a preset saves its palette and moves the single active highlight
+The taller Design panel scrolls instead of clipping its lower presets
+Desktop and 390 px layouts keep the full grid without horizontal overflow
+No unexpected console or page errors
+```
+
 Respondent walkthrough (seeded Customer Feedback):
 
 ```text
@@ -458,6 +472,7 @@ Correct random logic frequency in docs
 Expand random templates and add replace flow
 Add dashboard randomise and guard unsaved navigation
 Refresh screenshots and simplify the README
+Expose the full theme library in the builder
 ```
 
 ## Known limitations

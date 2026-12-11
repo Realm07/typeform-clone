@@ -625,6 +625,20 @@
   color: var(--text-secondary);
 }
 
+.builder-field-count {
+  margin-left: auto;
+  min-width: 22px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--text-tertiary);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+
 .builder-optional {
   font-size: 10px;
   font-weight: 500;
@@ -952,6 +966,7 @@
 }
 
 .builder-panel {
+  flex: 0 0 auto;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);

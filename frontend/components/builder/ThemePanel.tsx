@@ -44,14 +44,19 @@ export function ThemePanel({ form, onPatch }: ThemePanelProps) {
         </div>
 
         <div className="builder-field">
-          <span className="builder-field-label">Theme presets</span>
+          <span className="builder-field-label">
+            Theme presets
+            <span className="builder-field-count">{THEME_PRESETS.length}</span>
+          </span>
           <div className="theme-preset-grid">
             {THEME_PRESETS.map((preset) => {
               const active =
                 form.background_color.toLowerCase() ===
                   preset.background_color.toLowerCase() &&
                 (form.background_color_2 || "").toLowerCase() ===
-                  (preset.background_color_2 || "").toLowerCase();
+                  (preset.background_color_2 || "").toLowerCase() &&
+                form.theme_color.toLowerCase() ===
+                  preset.theme_color.toLowerCase();
               return (
                 <button
                   key={preset.id}
@@ -61,6 +66,7 @@ export function ThemePanel({ form, onPatch }: ThemePanelProps) {
                       ? "theme-preset theme-preset-active"
                       : "theme-preset"
                   }
+                  aria-pressed={active}
                   onClick={() =>
                     onPatch({
                       background_color: preset.background_color,
