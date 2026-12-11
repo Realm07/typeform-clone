@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { Icon } from "@/components/shared/Icon";
+import { Modal } from "@/components/shared/Modal";
 import { FONT_OPTIONS, formBackground, formThemeStyle } from "@/lib/theme";
-import { THEME_PRESETS } from "@/lib/themes";
+import { THEME_PRESETS, type ThemePreset } from "@/lib/themes";
 import type { FontFamily, Form, FormSettingsPatch } from "@/lib/types";
 
 interface ThemePanelProps {
@@ -10,11 +12,39 @@ interface ThemePanelProps {
   onPatch: (patch: FormSettingsPatch) => void;
 }
 
+function isActivePreset(form: Form, preset: ThemePreset): boolean {
+  return (
+    form.background_color.toLowerCase() ===
+      preset.background_color.toLowerCase() &&
+    (form.background_color_2 || "").toLowerCase() ===
+      (preset.background_color_2 || "").toLowerCase() &&
+    form.theme_color.toLowerCase() === preset.theme_color.toLowerCase()
+  );
+}
+
+function presetBackground(preset: ThemePreset): string {
+  return preset.background_color_2
+    ? `linear-gradient(135deg, ${preset.background_color}, ${preset.background_color_2})`
+    : preset.background_color;
+}
+
 export function ThemePanel({ form, onPatch }: ThemePanelProps) {
+  const [pickerOpen, setPickerOpen] = useState(false);
   const previewStyle = {
     ...formThemeStyle(form),
     background: formBackground(form),
   };
+  const activeTheme = THEME_PRESETS.find((preset) =>
+    isActivePreset(form, preset),
+  );
+
+  function applyPreset(preset: ThemePreset) {
+    onPatch({
+      background_color: preset.background_color,
+      background_color_2: preset.background_color_2,
+      theme_color: preset.theme_color,
+    });
+  }
 
   return (
     <section className="builder-panel">
@@ -45,52 +75,31 @@ export function ThemePanel({ form, onPatch }: ThemePanelProps) {
 
         <div className="builder-field">
           <span className="builder-field-label">
-            Theme presets
+            Theme
             <span className="builder-field-count">{THEME_PRESETS.length}</span>
           </span>
-          <div className="theme-preset-grid">
-            {THEME_PRESETS.map((preset) => {
-              const active =
-                form.background_color.toLowerCase() ===
-                  preset.background_color.toLowerCase() &&
-                (form.background_color_2 || "").toLowerCase() ===
-                  (preset.background_color_2 || "").toLowerCase() &&
-                form.theme_color.toLowerCase() ===
-                  preset.theme_color.toLowerCase();
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  className={
-                    active
-                      ? "theme-preset theme-preset-active"
-                      : "theme-preset"
-                  }
-                  aria-pressed={active}
-                  onClick={() =>
-                    onPatch({
-                      background_color: preset.background_color,
-                      background_color_2: preset.background_color_2,
-                      theme_color: preset.theme_color,
-                    })
-                  }
-                  title={preset.name}
-                >
-                  <span
-                    className="theme-preset-swatch"
-                    style={{
-                      background: preset.background_color_2
-                        ? `linear-gradient(135deg, ${preset.background_color}, ${preset.background_color_2})`
-                        : preset.background_color,
-                    }}
-                  >
-                    <span style={{ background: preset.theme_color }} />
-                  </span>
-                  <span className="theme-preset-name">{preset.name}</span>
-                </button>
-              );
-            })}
-          </div>
+          <button
+            type="button"
+            className="theme-picker-trigger"
+            onClick={() => setPickerOpen(true)}
+            aria-haspopup="dialog"
+          >
+            <span
+              className="theme-picker-trigger-swatch"
+              style={{ background: formBackground(form) }}
+              aria-hidden="true"
+            >
+              <span style={{ background: form.theme_color }} />
+            </span>
+            <span className="theme-picker-trigger-copy">
+              <strong>{activeTheme?.name ?? "Custom colors"}</strong>
+              <span>{activeTheme ? "Theme preset" : "Custom palette"}</span>
+            </span>
+            <span className="theme-picker-trigger-action">
+              Change
+              <Icon name="chevron-down" size={14} />
+            </span>
+          </button>
         </div>
 
         <div className="builder-field">
@@ -183,6 +192,62 @@ export function ThemePanel({ form, onPatch }: ThemePanelProps) {
           </div>
         </div>
       </div>
+
+      <Modal
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        title="Choose a theme"
+        size="large"
+      >
+        <p className="modal-text theme-picker-intro">
+          Pick a starting palette for this form. You can fine-tune the colors
+          and font afterward.
+        </p>
+
+        <div className="theme-picker-grid">
+          {THEME_PRESETS.map((preset) => {
+            const active = isActivePreset(form, preset);
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                className={
+                  active
+                    ? "theme-option theme-option-active"
+                    : "theme-option"
+                }
+                aria-pressed={active}
+                onClick={() => applyPreset(preset)}
+              >
+                <span
+                  className="theme-option-swatch"
+                  style={{ background: presetBackground(preset) }}
+                  aria-hidden="true"
+                >
+                  <span style={{ background: preset.theme_color }} />
+                </span>
+                <span className="theme-option-label">
+                  {preset.name}
+                  {active ? <Icon name="check" size={14} /> : null}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="modal-actions theme-picker-footer">
+          <span className="theme-picker-current">
+            Current: <strong>{activeTheme?.name ?? "Custom palette"}</strong>
+          </span>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setPickerOpen(false)}
+          >
+            Done
+          </button>
+        </div>
+      </Modal>
     </section>
   );
 }

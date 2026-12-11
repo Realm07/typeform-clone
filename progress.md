@@ -87,8 +87,8 @@ copy of the README; it is the project log.
   the outline menu).
 - Add menu for all nine question types.
 - Question editor: title, description, required switch, options, rating scale.
-- Theme panel: 30 ready-made presets, accent color, background gradient, font,
-  and thank-you copy.
+- Theme panel: a compact current-theme row opens a 30-preset theme picker, plus
+  accent color, background gradient, font, and thank-you copy.
 - Logic panel: destinations per choice, including "End form".
 - Preview simulator with desktop/mobile frame, keyboard advance, and no API
   writes.
@@ -401,13 +401,15 @@ Mobile split control and menu stay inside a 390 px viewport
 No unexpected console or page errors
 ```
 
-Theme library audit with headless Chrome (`12/12` checks):
+Theme picker audit with headless Chrome (`18/18` checks):
 
 ```text
-Design panel lists all 30 presets, including the 24 random themes
-Choosing a preset saves its palette and moves the single active highlight
-The taller Design panel scrolls instead of clipping its lower presets
-Desktop and 390 px layouts keep the full grid without horizontal overflow
+Design panel shows the current theme in one compact row, not a 30-swatch grid
+The row opens a wide picker dialog listing all 30 themes, including the 24 random themes
+Choosing a theme saves its palette and moves the single active highlight
+Escape and Done close the picker and return focus to the theme row
+Mobile picker uses two columns, scrolls inside the dialog, and keeps Done visible
+Desktop and 390 px layouts have no horizontal overflow
 No unexpected console or page errors
 ```
 
