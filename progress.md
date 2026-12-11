@@ -475,6 +475,7 @@ Expand random templates and add replace flow
 Add dashboard randomise and guard unsaved navigation
 Refresh screenshots and simplify the README
 Expose the full theme library in the builder
+Move theme presets into a picker dialog
 ```
 
 ## Known limitations
